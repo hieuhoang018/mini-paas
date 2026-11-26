@@ -1,0 +1,15 @@
+# M0 manual demo: what the M1 worker will eventually generate for one app.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: minipaas-demo
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: minipaas
+      minipaas.dev/purpose: m0-demo
+    includeSelectors: false
+    includeTemplates: true
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

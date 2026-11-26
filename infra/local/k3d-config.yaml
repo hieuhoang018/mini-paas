@@ -1,0 +1,22 @@
+# Local MiniPaaS cluster. Used by scripts/cluster-up.sh.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: minipaas
+servers: 1
+agents: 1
+image: rancher/k3s:v1.35.5-k3s1
+ports:
+  # Host :8080 -> cluster load balancer :80 (Traefik ingress).
+  - port: 8080:80
+    nodeFilters:
+      - loadbalancer
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+  kubeconfig:
+    # Adds the k3d-minipaas context but leaves your current kubectl context alone.
+    # Scripts always pass --context explicitly.
+    updateDefaultKubeconfig: true
+    switchCurrentContext: false

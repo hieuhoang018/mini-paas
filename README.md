@@ -1,1 +1,58 @@
-# mini-paas
+# MiniPaaS
+
+A small self-hosted platform for deploying containerized web apps to Kubernetes: give it an
+image and a port, get back a URL, and see status, logs, and history, without writing
+Kubernetes manifests yourself.
+
+## Prerequisites
+
+| Tool                                               | Version used          |
+| -------------------------------------------------- | --------------------- |
+| [Node.js](https://nodejs.org)                      | 24 LTS (see `.nvmrc`) |
+| [pnpm](https://pnpm.io)                            | 12 (`packageManager`) |
+| Docker Desktop (or compatible)                     | 29                    |
+| [k3d](https://k3d.io)                              | 5.9                   |
+| [kubectl](https://kubernetes.io/docs/tasks/tools/) | 1.34+                 |
+
+Install pnpm with `npm install -g pnpm@12`, or `corepack enable` if your Corepack is recent
+enough to fetch pnpm 12 (older versions fail signature checks).
+Run `pnpm doctor` to check your setup.
+
+## Quick start
+
+```bash
+pnpm install
+pnpm check            # format, lint, typecheck, unit tests
+
+pnpm cluster:up       # create k3d cluster "minipaas" (host :8080 -> Traefik :80)
+pnpm demo:deploy      # deploy nginx:alpine with a Service and Ingress
+pnpm demo:smoke       # curl it through Traefik and show logs
+open http://hello.localhost:8080
+```
+
+Cleanup:
+
+```bash
+pnpm demo:clean       # remove only the demo resources
+pnpm cluster:down     # delete the k3d cluster
+```
+
+`cluster:up` adds a `k3d-minipaas` kubectl context. It won't switch away from a context you
+already have selected (k3d only selects it if none is set). All scripts pass
+`--context k3d-minipaas` explicitly. To inspect by hand:
+
+```bash
+kubectl --context k3d-minipaas -n minipaas-demo get deploy,svc,ingress,pods
+kubectl --context k3d-minipaas -n minipaas-demo logs deploy/hello
+```
+
+## Repository layout
+
+```text
+apps/api/                     Fastify platform API (health endpoints only so far)
+infra/local/k3d-config.yaml   Local cluster definition
+infra/local/manifests/hello/  M0 demo: Namespace, Deployment, Service, Ingress
+scripts/                      Cluster and demo helpers (used by pnpm scripts and CI)
+docs/                         Reader-facing documentation
+.github/workflows/ci.yml      Static checks + k3d smoke test
+```

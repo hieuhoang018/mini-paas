@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  cluster-smoke:
+    name: Local cluster smoke test (k3d + Traefik)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      K3D_VERSION: v5.9.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install k3d
+        run: curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG="$K3D_VERSION" bash
+      - run: bash scripts/cluster-up.sh
+      - run: bash scripts/demo-deploy.sh
+      - run: bash scripts/demo-smoke.sh
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl --context k3d-minipaas get all -A || true
+          kubectl --context k3d-minipaas get events -A --sort-by=.lastTimestamp | tail -40 || true
+      - name: Tear down
+        if: always()
+        run: bash scripts/cluster-down.sh
