@@ -7,6 +7,12 @@ metadata:
 spec:
   replicas: 1
   progressDeadlineSeconds: 120
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: hello
@@ -16,11 +22,12 @@ spec:
         app.kubernetes.io/name: hello
     spec:
       automountServiceAccountToken: false
+      enableServiceLinks: false
       securityContext:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: web
+        - name: app
           # Stock nginx runs as root; see the architecture doc's workload-security notes.
           image: nginx:1.28-alpine
           ports:
@@ -29,9 +36,10 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
           resources:
+            # Requests == limits, matching what packages/kubernetes generates.
             requests:
-              cpu: 50m
-              memory: 32Mi
+              cpu: 100m
+              memory: 128Mi
             limits:
               cpu: 100m
               memory: 128Mi

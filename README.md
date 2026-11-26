@@ -50,6 +50,7 @@ kubectl --context k3d-minipaas -n minipaas-demo logs deploy/hello
 
 ```text
 apps/api/                     Fastify platform API (health endpoints only so far)
+packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
 infra/local/k3d-config.yaml   Local cluster definition
 infra/local/manifests/hello/  M0 demo: Namespace, Deployment, Service, Ingress
 scripts/                      Cluster and demo helpers (used by pnpm scripts and CI)
