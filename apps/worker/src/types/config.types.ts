@@ -1,0 +1,14 @@
+export interface WorkerConfig {
+  databaseUrl: string;
+  /** kubectl context the worker acts on. Never inferred from the current context. */
+  kubeContext: string;
+  logLevel: string;
+  /** Unique per process; written to `locked_by` so lease checks can tell workers apart. */
+  workerId: string;
+  /** How long to wait before polling again when no job is ready. */
+  pollIntervalMs: number;
+  /** How long a claimed job stays locked without a heartbeat before others may reclaim it. */
+  leaseMs: number;
+  /** Per-attempt cap on waiting for a rollout to become ready. */
+  rolloutTimeoutMs: number;
+}

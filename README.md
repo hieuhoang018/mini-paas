@@ -55,6 +55,7 @@ kubectl --context k3d-minipaas -n minipaas-demo logs deploy/hello
 
 ```text
 apps/api/                     Fastify platform API (see docs/api.md)
+apps/worker/                  Deploys queued apps to the cluster (see docs/worker.md)
 packages/db/                  Prisma schema, migrations, and database client
 packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
 infra/local/k3d-config.yaml   Local cluster definition

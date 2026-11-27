@@ -107,4 +107,5 @@ as the new setting. Only one deployment per app can be `QUEUED` or `APPLYING` at
 another request returns `409 DEPLOYMENT_IN_PROGRESS`.
 
 Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `READY` | `FAILED`
-(with `error.code` and a safe `error.message`).
+(with `error.code` and a safe `error.message`). The [worker](worker.md) does the actual
+deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
