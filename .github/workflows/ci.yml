@@ -30,6 +30,35 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  db-integration:
+    name: Database integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: minipaas
+          POSTGRES_PASSWORD: minipaas
+          POSTGRES_DB: minipaas_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U minipaas -d minipaas_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      # CI-only throwaway credentials for the service container above.
+      DATABASE_URL: postgresql://minipaas:minipaas@127.0.0.1:5432/minipaas
+      TEST_DATABASE_URL: postgresql://minipaas:minipaas@127.0.0.1:5432/minipaas_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:integration
+
   cluster-smoke:
     name: Local cluster smoke test (k3d + Traefik)
     runs-on: ubuntu-latest

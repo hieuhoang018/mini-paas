@@ -1,0 +1,25 @@
+model Application {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  projectId       String            @map("project_id") @db.Uuid
+  name            String
+  slug            String
+  /// Desired configuration. Each Deployment snapshots these values when queued.
+  imageReference  String            @map("image_reference")
+  containerPort   Int               @map("container_port")
+  /// Platform-generated; unique across all projects because it routes traffic.
+  hostname        String            @unique
+  cpuMillicores   Int               @map("cpu_millicores")
+  memoryMiB       Int               @map("memory_mib")
+  replicas        Int               @default(1)
+  healthCheckPath String?           @map("health_check_path")
+  status          ApplicationStatus @default(NOT_DEPLOYED)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // Restrict: a project is deleted only after its apps (and their cluster objects) are gone.
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  deployments Deployment[]
+
+  @@unique([projectId, slug])
+  @@map("applications")
+}

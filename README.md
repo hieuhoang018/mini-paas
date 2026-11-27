@@ -21,8 +21,12 @@ Run `pnpm doctor` to check your setup.
 ## Quick start
 
 ```bash
+cp .env.example .env
 pnpm install
+pnpm db:up            # PostgreSQL on 127.0.0.1:5433 (docker compose)
+pnpm db:migrate       # apply Prisma migrations
 pnpm check            # format, lint, typecheck, unit tests
+pnpm test:integration # database tests (uses the separate minipaas_test DB)
 
 pnpm cluster:up       # create k3d cluster "minipaas" (host :8080 -> Traefik :80)
 pnpm demo:deploy      # deploy nginx:alpine with a Service and Ingress
@@ -35,6 +39,7 @@ Cleanup:
 ```bash
 pnpm demo:clean       # remove only the demo resources
 pnpm cluster:down     # delete the k3d cluster
+pnpm db:down          # stop PostgreSQL (data is kept in a Docker volume)
 ```
 
 `cluster:up` adds a `k3d-minipaas` kubectl context. It won't switch away from a context you
@@ -50,10 +55,12 @@ kubectl --context k3d-minipaas -n minipaas-demo logs deploy/hello
 
 ```text
 apps/api/                     Fastify platform API (health endpoints only so far)
+packages/db/                  Prisma schema, migrations, and database client
 packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
 infra/local/k3d-config.yaml   Local cluster definition
 infra/local/manifests/hello/  M0 demo: Namespace, Deployment, Service, Ingress
+docker-compose.yml            Local PostgreSQL
 scripts/                      Cluster and demo helpers (used by pnpm scripts and CI)
 docs/                         Reader-facing documentation
-.github/workflows/ci.yml      Static checks + k3d smoke test
+.github/workflows/ci.yml      Static checks, DB integration tests, k3d smoke test
 ```

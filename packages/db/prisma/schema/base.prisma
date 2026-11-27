@@ -1,0 +1,14 @@
+// Generator and datasource. Models live in the other files in this folder.
+// The connection URL comes from prisma.config.ts (DATABASE_URL).
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

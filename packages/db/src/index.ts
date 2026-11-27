@@ -1,0 +1,21 @@
+// Public entry point of @minipaas/db.
+export { createPrismaClient } from "./client/create-prisma-client.js";
+export { checkDatabase } from "./health/check-database.js";
+export type { CreatePrismaClientOptions, DatabaseHealth } from "./types/database.types.js";
+
+// Generated client, model types, and enums.
+export { Prisma, PrismaClient } from "./generated/prisma/client.js";
+export type {
+  Application,
+  Deployment,
+  DeploymentJob,
+  Project,
+  User,
+} from "./generated/prisma/client.js";
+export {
+  ApplicationStatus,
+  DeploymentErrorCode,
+  DeploymentStatus,
+  JobStatus,
+  UserRole,
+} from "./generated/prisma/enums.js";

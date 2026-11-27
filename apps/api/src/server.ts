@@ -1,9 +1,17 @@
+import { createPrismaClient } from "@minipaas/db";
+import { databaseHealthCheck } from "./adapters/database-health.adapter.js";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { registerGracefulShutdown } from "./utils/graceful-shutdown.js";
 
 const config = loadConfig();
-const app = buildApp({ logger: { level: config.logLevel } });
+const prisma = createPrismaClient({ connectionString: config.databaseUrl });
+
+const app = buildApp({
+  fastify: { logger: { level: config.logLevel } },
+  healthChecks: { database: databaseHealthCheck(prisma) },
+});
+app.addHook("onClose", () => prisma.$disconnect());
 registerGracefulShutdown(app);
 
 try {

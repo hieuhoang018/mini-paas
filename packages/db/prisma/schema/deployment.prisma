@@ -1,0 +1,49 @@
+/// One requested rollout. Holds a full snapshot of what was deployed, so retries and
+/// future rollbacks don't depend on the application's current settings.
+model Deployment {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  applicationId    String               @map("application_id") @db.Uuid
+  requestedById    String               @map("requested_by_id") @db.Uuid
+  image            String
+  containerPort    Int                  @map("container_port")
+  cpuMillicores    Int                  @map("cpu_millicores")
+  memoryMiB        Int                  @map("memory_mib")
+  replicas         Int
+  healthCheckPath  String?              @map("health_check_path")
+  status           DeploymentStatus     @default(QUEUED)
+  errorCode        DeploymentErrorCode? @map("error_code")
+  /// Sanitized, user-safe text. Never raw cluster errors or stack traces.
+  safeErrorMessage String?              @map("safe_error_message")
+  startedAt        DateTime?            @map("started_at") @db.Timestamptz(3)
+  finishedAt       DateTime?            @map("finished_at") @db.Timestamptz(3)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  requestedBy User           @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  job         DeploymentJob?
+
+  @@index([applicationId, createdAt(sort: Desc)])
+  @@map("deployments")
+}
+
+/// Durable work item for the worker. Exactly one per Deployment.
+model DeploymentJob {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  deploymentId  String    @unique @map("deployment_id") @db.Uuid
+  status        JobStatus @default(PENDING)
+  attemptCount  Int       @default(0) @map("attempt_count")
+  maxAttempts   Int       @default(5) @map("max_attempts")
+  /// Earliest time the job may be (re)claimed; used for backoff.
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  /// Lease: another worker may reclaim the job after this time.
+  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz(3)
+  lockedBy      String?   @map("locked_by")
+  lastErrorCode String?   @map("last_error_code")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@map("deployment_jobs")
+}

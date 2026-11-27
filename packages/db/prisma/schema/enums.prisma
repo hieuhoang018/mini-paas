@@ -1,0 +1,39 @@
+enum UserRole {
+  ADMIN
+  USER
+}
+
+/// Summary for lists; derived from the latest deployment and observed cluster state.
+enum ApplicationStatus {
+  NOT_DEPLOYED
+  DEPLOYING
+  RUNNING
+  FAILED
+}
+
+enum DeploymentStatus {
+  QUEUED
+  APPLYING
+  READY
+  FAILED
+  CANCELLED
+}
+
+/// Stable failure categories shown to users (architecture doc §10).
+enum DeploymentErrorCode {
+  INVALID_SPEC
+  INVALID_IMAGE
+  IMAGE_PULL_FAILED
+  INSUFFICIENT_RESOURCES
+  ROLLOUT_TIMEOUT
+  K8S_UNAVAILABLE
+  INGRESS_FAILURE
+  INTERNAL_ERROR
+}
+
+enum JobStatus {
+  PENDING
+  CLAIMED
+  DONE
+  FAILED
+}

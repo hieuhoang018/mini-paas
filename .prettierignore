@@ -1,4 +1,5 @@
 dist
+**/src/generated
 coverage
 pnpm-lock.yaml
 agents-docs

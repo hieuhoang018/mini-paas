@@ -1,0 +1,14 @@
+model User {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  /// Identity from the auth provider; null until real login exists.
+  externalAuthId String?  @unique @map("external_auth_id")
+  email          String   @unique
+  role           UserRole @default(ADMIN)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  projects    Project[]
+  deployments Deployment[]
+
+  @@map("users")
+}

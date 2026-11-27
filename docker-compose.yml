@@ -1,0 +1,25 @@
+# Local dependencies only. User apps run on the k3d cluster, not here.
+name: minipaas
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      # Local development credentials only.
+      POSTGRES_USER: minipaas
+      POSTGRES_PASSWORD: minipaas
+      POSTGRES_DB: minipaas
+    ports:
+      # 5433 on the host to avoid clashing with a natively installed Postgres on 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/local/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U minipaas -d minipaas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
