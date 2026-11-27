@@ -1,5 +1,5 @@
 /**
- * Integration tests wipe tables, so only run them against a database whose name ends in
+ * Integration tests wipe tables, so they only run against a database whose name ends in
  * `_test`, and never against the main DATABASE_URL.
  */
 export function testDatabaseUrl(): string {

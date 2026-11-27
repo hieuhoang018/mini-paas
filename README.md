@@ -26,7 +26,7 @@ pnpm install
 pnpm db:up            # PostgreSQL on 127.0.0.1:5433 (docker compose)
 pnpm db:migrate       # apply Prisma migrations
 pnpm check            # format, lint, typecheck, unit tests
-pnpm test:integration # database tests (uses the separate minipaas_test DB)
+pnpm test:integration # DB + API tests (uses the separate minipaas_test DB)
 
 pnpm cluster:up       # create k3d cluster "minipaas" (host :8080 -> Traefik :80)
 pnpm demo:deploy      # deploy nginx:alpine with a Service and Ingress
@@ -54,7 +54,7 @@ kubectl --context k3d-minipaas -n minipaas-demo logs deploy/hello
 ## Repository layout
 
 ```text
-apps/api/                     Fastify platform API (health endpoints only so far)
+apps/api/                     Fastify platform API (see docs/api.md)
 packages/db/                  Prisma schema, migrations, and database client
 packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
 infra/local/k3d-config.yaml   Local cluster definition

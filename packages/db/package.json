@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "scripts": {
@@ -19,11 +23,11 @@
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
-    "@prisma/client": "7.10.1"
+    "@prisma/client": "7.10.1",
+    "prisma": "7.10.1"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",
-    "prisma": "7.10.1",
     "vitest": "^5.1.2"
   }
 }

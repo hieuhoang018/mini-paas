@@ -1,5 +1,5 @@
 # Docs
 
-Reader-facing documentation for MiniPaaS. Setup and local development are covered in the
-[root README](../README.md) for now; API reference and operations runbooks will be added
-here as those parts are built.
+Reader-facing documentation for MiniPaaS. Setup is in the [root README](../README.md).
+
+- [API reference](api.md): endpoints, request fields, errors, examples
