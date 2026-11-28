@@ -12,6 +12,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
+    "@kubernetes/client-node": "^2.0.2",
     "@minipaas/db": "workspace:*",
     "@minipaas/kubernetes": "workspace:*",
     "fastify": "^5.12.8",

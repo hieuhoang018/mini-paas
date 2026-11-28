@@ -58,3 +58,22 @@ export interface QueuedDeploymentDto {
   deploymentId: string;
   status: string;
 }
+
+export interface PodLogsDto {
+  pod: string;
+  deploymentId: string | null;
+  phase: string;
+  ready: boolean;
+  restartCount: number;
+  lines: string[];
+  /** Output was cut by the byte cap, or a line was shortened. */
+  truncated: boolean;
+}
+
+export interface AppLogsDto {
+  applicationId: string;
+  tail: number;
+  previous: boolean;
+  /** Newest pod first. Empty when the app has no running pods. */
+  pods: PodLogsDto[];
+}

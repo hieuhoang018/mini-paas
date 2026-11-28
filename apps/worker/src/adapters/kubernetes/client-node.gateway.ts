@@ -15,7 +15,7 @@ import {
   toPodObservation,
 } from "../../mappers/rollout-observation.mapper.js";
 import type { KubernetesGateway } from "../../types/kubernetes.types.js";
-import { httpStatusCode } from "../../utils/error-cause.js";
+import { httpStatusCode } from "@minipaas/kubernetes/client";
 import { isOwnedObject } from "../../utils/ownership.js";
 
 /** KubernetesGateway backed by @kubernetes/client-node and server-side apply. */

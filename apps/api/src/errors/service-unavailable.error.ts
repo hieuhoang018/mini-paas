@@ -1,0 +1,10 @@
+import { AppError } from "./app-error.js";
+
+export type ServiceUnavailableCode = "CLUSTER_UNAVAILABLE";
+
+/** A dependency (e.g. the cluster) can't be reached right now; the client may retry later. */
+export class ServiceUnavailableError extends AppError {
+  constructor(code: ServiceUnavailableCode, message: string) {
+    super(503, code, message);
+  }
+}

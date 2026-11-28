@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { httpStatusCode, networkErrorCode } from "../../src/utils/error-cause.js";
+import { httpStatusCode, networkErrorCode } from "../../src/client/error-cause.js";
 
 describe("error cause helpers", () => {
   it("finds a network code in the cause chain", () => {

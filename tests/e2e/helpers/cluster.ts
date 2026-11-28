@@ -1,15 +1,10 @@
-import { CoreV1Api, KubeConfig } from "@kubernetes/client-node";
+import { CoreV1Api } from "@kubernetes/client-node";
 import { LABEL_MANAGED_BY, LABEL_PROJECT_ID, MANAGED_BY_VALUE } from "@minipaas/kubernetes";
+import { loadKubeConfig } from "@minipaas/kubernetes/client";
 import { E2E } from "./e2e-env.js";
 
 export function coreApi(): CoreV1Api {
-  const kc = new KubeConfig();
-  kc.loadFromDefault();
-  if (!kc.getContextObject(E2E.kubeContext)) {
-    throw new Error(`kubectl context "${E2E.kubeContext}" not found (run \`pnpm cluster:up\`)`);
-  }
-  kc.setCurrentContext(E2E.kubeContext);
-  return kc.makeApiClient(CoreV1Api);
+  return loadKubeConfig(E2E.kubeContext).makeApiClient(CoreV1Api);
 }
 
 /**

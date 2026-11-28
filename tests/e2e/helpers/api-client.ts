@@ -14,6 +14,10 @@ export interface ApplicationView {
   status: string;
 }
 
+export interface LogsView {
+  pods: Array<{ pod: string; ready: boolean; lines: string[]; truncated: boolean }>;
+}
+
 export interface ProjectView {
   id: string;
   namespace: string;
@@ -45,6 +49,8 @@ export function createApiClient(baseUrl = apiBaseUrl()) {
         overrides,
       ),
     getDeployment: (id: string) => call<DeploymentView>("GET", `/api/v1/deployments/${id}`),
+    getLogs: (applicationId: string, tail = 50) =>
+      call<LogsView>("GET", `/api/v1/applications/${applicationId}/logs?tail=${tail}`),
   };
 }
 

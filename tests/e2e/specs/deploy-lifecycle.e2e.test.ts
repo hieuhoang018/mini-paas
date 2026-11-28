@@ -76,6 +76,16 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     expect((await platform.api.getApplication(app.id)).status).toBe("RUNNING");
   });
 
+  it("returns the app's logs, including the request just made", async () => {
+    // Our own GET through Traefik shows up in nginx's access log.
+    const logs = await pollUntil(
+      () => platform.api.getLogs(app.id),
+      (l) => l.pods.some((p) => p.lines.some((line) => line.includes('"GET / HTTP/1.1" 200'))),
+      { timeoutMs: 15_000, intervalMs: 500, waitingFor: "the access log line" },
+    );
+    expect(logs.pods[0]).toMatchObject({ ready: true, truncated: false });
+  });
+
   it("fails a missing image with IMAGE_PULL_FAILED while the running version keeps serving", async () => {
     const { deploymentId } = await platform.api.deploy(app.id, { image: MISSING_IMAGE });
 

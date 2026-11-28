@@ -29,6 +29,7 @@ export async function startPlatform(): Promise<Platform> {
     APP_DOMAIN: E2E.appDomain,
     APP_PUBLIC_PORT: String(E2E.ingressPort),
     DEV_ADMIN_EMAIL: "e2e@localhost",
+    KUBE_CONTEXT: E2E.kubeContext,
     LOG_LEVEL: "warn",
   });
   const workerProcess = startProcess("worker", "apps/worker/dist/main.js", {

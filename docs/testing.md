@@ -18,9 +18,10 @@ like a user would:
 
 1. Create a project and an app (`nginx:1.28-alpine`).
 2. Deploy, wait for `READY`, and request the app through Traefik on `127.0.0.1:8080`.
-3. Deploy a missing image, expect `FAILED` / `IMAGE_PULL_FAILED`, and check the running
+3. Read the app's logs through the API and find the access-log line of that request.
+4. Deploy a missing image, expect `FAILED` / `IMAGE_PULL_FAILED`, and check the running
    version still serves.
-4. Redeploy `nginx:1.29-alpine` and check the new version serves.
+5. Redeploy `nginx:1.29-alpine` and check the new version serves.
 
 Each run uses a random app name (`e2e-xxxxxx`). It deletes its own namespace at the end,
 after checking the namespace belongs to its project. If a prerequisite is missing (built

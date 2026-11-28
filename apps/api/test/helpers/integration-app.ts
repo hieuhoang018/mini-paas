@@ -4,6 +4,7 @@ import type { FastifyInstance, InjectOptions } from "fastify";
 import { afterAll, beforeEach } from "vitest";
 import { buildApp } from "../../src/app.js";
 import { createServices } from "../../src/dependencies.js";
+import type { ClusterReader } from "../../src/types/cluster.types.js";
 import type { CurrentUser } from "../../src/types/user.types.js";
 
 const TEST_USER_HEADER = "x-test-user-id";
@@ -12,11 +13,15 @@ const TEST_USER_HEADER = "x-test-user-id";
  * Real app + real test database. Each request acts as the user named in a test-only
  * header, which lets tests check cross-user access.
  */
-export function useIntegrationApp() {
+export function useIntegrationApp(options: { cluster?: ClusterReader } = {}) {
   const prisma: PrismaClient = createPrismaClient({ connectionString: testDatabaseUrl() });
   const app: FastifyInstance = buildApp({
     api: {
-      services: createServices(prisma, { appDomain: "localhost", appPublicPort: 8080 }),
+      services: createServices(
+        prisma,
+        { appDomain: "localhost", appPublicPort: 8080 },
+        options.cluster,
+      ),
       resolveUser: async (request) => {
         const id = request.headers[TEST_USER_HEADER];
         if (typeof id !== "string") return null;

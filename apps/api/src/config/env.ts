@@ -33,5 +33,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     appDomain: env.APP_DOMAIN ?? "localhost",
     appPublicPort: parsePort(env.APP_PUBLIC_PORT, DEFAULT_APP_PUBLIC_PORT, "APP_PUBLIC_PORT"),
     devAdminEmail: env.DEV_ADMIN_EMAIL ?? "admin@localhost",
+    kubeContext: env.KUBE_CONTEXT || "k3d-minipaas",
   };
 }

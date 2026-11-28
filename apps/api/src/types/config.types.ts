@@ -9,4 +9,6 @@ export interface ApiConfig {
   appPublicPort: number;
   /** Email of the local-only admin user used until real login exists. */
   devAdminEmail: string;
+  /** kubectl context for read-only cluster access (logs). */
+  kubeContext: string;
 }

@@ -13,6 +13,7 @@ describe("loadConfig", () => {
       appDomain: "localhost",
       appPublicPort: 8080,
       devAdminEmail: "admin@localhost",
+      kubeContext: "k3d-minipaas",
     });
   });
 

@@ -1,6 +1,6 @@
 import { createPrismaClient } from "@minipaas/db";
 import { createKubernetesGateway } from "./adapters/kubernetes/client-node.gateway.js";
-import { loadKubeConfig } from "./adapters/kubernetes/kube-config.js";
+import { loadKubeConfig } from "@minipaas/kubernetes/client";
 import { loadConfig } from "./config/env.js";
 import { createWorker } from "./dependencies.js";
 import { createLogger } from "./utils/create-logger.js";

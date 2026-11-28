@@ -3,7 +3,7 @@ import { FAILURE_MESSAGES } from "../constants/failure-messages.js";
 import { KubernetesApplyError } from "../errors/kubernetes-apply.error.js";
 import { OwnershipConflictError } from "../errors/ownership-conflict.error.js";
 import type { DeploymentFailure } from "../types/failure.types.js";
-import { httpStatusCode, networkErrorCode } from "../utils/error-cause.js";
+import { httpStatusCode, networkErrorCode } from "@minipaas/kubernetes/client";
 
 /** HTTP statuses from the Kubernetes API worth retrying (overload, conflicts, outages). */
 const RETRYABLE_STATUSES = new Set([404, 408, 409, 429]);

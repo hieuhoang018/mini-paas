@@ -15,7 +15,8 @@ curl http://127.0.0.1:3001/api/v1/me
 ```
 
 Settings come from the root `.env` (see `.env.example`): `API_HOST`, `API_PORT`,
-`APP_DOMAIN`, `APP_PUBLIC_PORT`, and `DEV_ADMIN_EMAIL`.
+`APP_DOMAIN`, `APP_PUBLIC_PORT`, `DEV_ADMIN_EMAIL`, and `KUBE_CONTEXT` (read-only cluster
+access for logs; without it the API still starts and logs return 503).
 
 ## Errors
 
@@ -31,14 +32,15 @@ Every error has the same shape:
 }
 ```
 
-| Status | Code                                                     | When                                           |
-| ------ | -------------------------------------------------------- | ---------------------------------------------- |
-| 400    | `VALIDATION_FAILED`                                      | Body, params, or query failed validation       |
-| 400    | `BAD_REQUEST`                                            | Malformed JSON or similar                      |
-| 401    | `UNAUTHORIZED`                                           | No user (not reachable with dev auth)          |
-| 404    | `NOT_FOUND`                                              | Missing, or owned by another user              |
-| 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS` | Conflicts                                      |
-| 500    | `INTERNAL_ERROR`                                         | Unexpected; details are logged, never returned |
+| Status | Code                                                     | When                                            |
+| ------ | -------------------------------------------------------- | ----------------------------------------------- |
+| 400    | `VALIDATION_FAILED`                                      | Body, params, or query failed validation        |
+| 400    | `BAD_REQUEST`                                            | Malformed JSON or similar                       |
+| 401    | `UNAUTHORIZED`                                           | No user (not reachable with dev auth)           |
+| 404    | `NOT_FOUND`                                              | Missing, or owned by another user               |
+| 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS` | Conflicts                                       |
+| 500    | `INTERNAL_ERROR`                                         | Unexpected; details are logged, never returned  |
+| 503    | `CLUSTER_UNAVAILABLE`                                    | Logs requested but the cluster can't be reached |
 
 ## Health
 
@@ -61,6 +63,7 @@ Every error has the same shape:
 | POST   | `/api/v1/applications/:applicationId/deployments` | 202     |
 | GET    | `/api/v1/applications/:applicationId/deployments` | 200     |
 | GET    | `/api/v1/deployments/:deploymentId`               | 200     |
+| GET    | `/api/v1/applications/:applicationId/logs`        | 200     |
 
 Lists return `{ "items": [...] }`. Deployment history is paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
@@ -109,3 +112,41 @@ another request returns `409 DEPLOYMENT_IN_PROGRESS`.
 Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `READY` | `FAILED`
 (with `error.code` and a safe `error.message`). The [worker](worker.md) does the actual
 deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
+
+### Logs
+
+```bash
+curl "localhost:3001/api/v1/applications/$APP_ID/logs?tail=100"
+```
+
+Recent output of the app's container, per pod, newest pod first:
+
+```json
+{
+  "applicationId": "...",
+  "tail": 100,
+  "previous": false,
+  "pods": [
+    {
+      "pod": "app-01a21d882f4a-6d5f4f5bb5-bs5kq",
+      "deploymentId": "...",
+      "phase": "Running",
+      "ready": true,
+      "restartCount": 0,
+      "lines": ["10.42.1.3 - - [28/Nov/2026:09:16:55 +0000] \"GET / HTTP/1.1\" 200 ..."],
+      "truncated": false
+    }
+  ]
+}
+```
+
+| Query      | Default | Meaning                                                          |
+| ---------- | ------- | ---------------------------------------------------------------- |
+| `tail`     | 200     | Last N lines per pod, 1–1000                                     |
+| `previous` | false   | `true` reads the last crashed container (useful for crash loops) |
+
+Limits: at most 3 pods, 256 KiB per pod, and lines longer than 4096 characters are cut
+(`truncated: true` when anything was cut). Escape codes and control characters are
+stripped. `pods` is empty when the app isn't running, and `lines` is empty when a
+container has nothing to show yet (or there is no previous container). Logs are not
+redacted: don't print secrets from your app.
