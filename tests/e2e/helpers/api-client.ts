@@ -1,0 +1,51 @@
+import { apiBaseUrl } from "./e2e-env.js";
+
+export interface DeploymentView {
+  id: string;
+  status: "QUEUED" | "APPLYING" | "READY" | "FAILED" | "CANCELLED";
+  image: string;
+  error: { code: string; message: string } | null;
+}
+
+export interface ApplicationView {
+  id: string;
+  hostname: string;
+  url: string;
+  status: string;
+}
+
+export interface ProjectView {
+  id: string;
+  namespace: string;
+}
+
+/** Thin JSON client for the platform API, as an external caller would use it. */
+export function createApiClient(baseUrl = apiBaseUrl()) {
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: body === undefined ? {} : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}: ${text}`);
+    return JSON.parse(text) as T;
+  }
+
+  return {
+    ready: () => call<{ status: string }>("GET", "/health/ready"),
+    createProject: (name: string) => call<ProjectView>("POST", "/api/v1/projects", { name }),
+    createApplication: (projectId: string, body: Record<string, unknown>) =>
+      call<ApplicationView>("POST", `/api/v1/projects/${projectId}/applications`, body),
+    getApplication: (id: string) => call<ApplicationView>("GET", `/api/v1/applications/${id}`),
+    deploy: (applicationId: string, overrides: Record<string, unknown> = {}) =>
+      call<{ deploymentId: string; status: string }>(
+        "POST",
+        `/api/v1/applications/${applicationId}/deployments`,
+        overrides,
+      ),
+    getDeployment: (id: string) => call<DeploymentView>("GET", `/api/v1/deployments/${id}`),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

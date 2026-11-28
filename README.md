@@ -26,13 +26,17 @@ pnpm install
 pnpm db:up            # PostgreSQL on 127.0.0.1:5433 (docker compose)
 pnpm db:migrate       # apply Prisma migrations
 pnpm check            # format, lint, typecheck, unit tests
-pnpm test:integration # DB + API tests (uses the separate minipaas_test DB)
+pnpm test:integration # DB, API, and worker tests (uses the separate minipaas_test DB)
 
 pnpm cluster:up       # create k3d cluster "minipaas" (host :8080 -> Traefik :80)
 pnpm demo:deploy      # deploy nginx:alpine with a Service and Ingress
 pnpm demo:smoke       # curl it through Traefik and show logs
 open http://hello.localhost:8080
+pnpm test:e2e         # deploy through the real API + worker and check it serves
 ```
+
+Running the platform yourself is covered in [docs/api.md](docs/api.md) and
+[docs/worker.md](docs/worker.md); test layers in [docs/testing.md](docs/testing.md).
 
 Cleanup:
 
@@ -58,10 +62,11 @@ apps/api/                     Fastify platform API (see docs/api.md)
 apps/worker/                  Deploys queued apps to the cluster (see docs/worker.md)
 packages/db/                  Prisma schema, migrations, and database client
 packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
+tests/e2e/                    End-to-end test against the local cluster
 infra/local/k3d-config.yaml   Local cluster definition
 infra/local/manifests/hello/  M0 demo: Namespace, Deployment, Service, Ingress
 docker-compose.yml            Local PostgreSQL
 scripts/                      Cluster and demo helpers (used by pnpm scripts and CI)
 docs/                         Reader-facing documentation
-.github/workflows/ci.yml      Static checks, DB integration tests, k3d smoke test
+.github/workflows/ci.yml      Static checks, DB integration tests, k3d smoke + e2e
 ```

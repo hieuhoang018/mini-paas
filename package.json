@@ -14,6 +14,7 @@
     "typecheck": "pnpm build:packages && pnpm -r typecheck",
     "test": "pnpm build:packages && pnpm -r test",
     "test:integration": "pnpm build:packages && pnpm -r --workspace-concurrency=1 --if-present test:integration",
+    "test:e2e": "pnpm build && pnpm --filter @minipaas/e2e test:e2e",
     "build": "pnpm -r build",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "db:up": "docker compose up -d --wait postgres",

@@ -1,0 +1,100 @@
+import { randomBytes } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { ApplicationView, DeploymentView, ProjectView } from "../helpers/api-client.js";
+import { deleteProjectNamespace } from "../helpers/cluster.js";
+import { getViaIngress } from "../helpers/ingress-http.js";
+import { type Platform, startPlatform } from "../helpers/platform.js";
+import { pollUntil } from "../helpers/poll.js";
+
+const FIRST_IMAGE = "nginx:1.28-alpine";
+const SECOND_IMAGE = "nginx:1.29-alpine";
+/** Valid reference that no registry serves. */
+const MISSING_IMAGE = "ghcr.io/minipaas-e2e/does-not-exist:1.0.0";
+
+const FINISHED = new Set(["READY", "FAILED", "CANCELLED"]);
+
+/**
+ * The full M1 slice against real processes and the local cluster:
+ * API -> DB job -> worker -> Kubernetes -> Traefik -> app.
+ * Steps run in order and share state.
+ */
+describe("deploy lifecycle (API + worker + k3d)", () => {
+  const slug = `e2e-${randomBytes(3).toString("hex")}`;
+  let platform: Platform;
+  let project: ProjectView | undefined;
+  let app: ApplicationView;
+
+  const waitForDeployment = (id: string) =>
+    pollUntil(
+      () => platform.api.getDeployment(id),
+      (d: DeploymentView) => FINISHED.has(d.status),
+      { timeoutMs: 180_000, intervalMs: 1_000, waitingFor: `deployment ${id} to finish` },
+    );
+
+  /** Traefik picks up a new Ingress within a few seconds, so allow a short wait. */
+  const waitForServing = (check: (server: string | undefined) => boolean = () => true) =>
+    pollUntil(
+      () => getViaIngress(app.hostname),
+      (res) => res.status === 200 && check(res.headers.server as string | undefined),
+      { timeoutMs: 30_000, intervalMs: 500, waitingFor: `${app.hostname} to serve 200` },
+    );
+
+  beforeAll(async () => {
+    platform = await startPlatform();
+  });
+
+  afterEach((context) => {
+    if (context.task.result?.state === "fail") console.error(platform?.logs());
+  });
+
+  afterAll(async () => {
+    if (project) await deleteProjectNamespace(project.namespace, project.id);
+    await platform?.stop();
+  });
+
+  it("creates a project and an application", async () => {
+    project = await platform.api.createProject(`E2E ${slug}`);
+    app = await platform.api.createApplication(project.id, {
+      name: slug,
+      image: FIRST_IMAGE,
+      containerPort: 80,
+    });
+
+    expect(app.hostname).toBe(`${slug}.localhost`);
+    expect(app.status).toBe("NOT_DEPLOYED");
+  });
+
+  it("deploys the image and serves it through the ingress", async () => {
+    const { deploymentId, status } = await platform.api.deploy(app.id);
+    expect(status).toBe("QUEUED");
+
+    const deployment = await waitForDeployment(deploymentId);
+    expect(deployment).toMatchObject({ status: "READY", image: FIRST_IMAGE, error: null });
+
+    const res = await waitForServing();
+    expect(res.body).toContain("Welcome to nginx");
+    expect((await platform.api.getApplication(app.id)).status).toBe("RUNNING");
+  });
+
+  it("fails a missing image with IMAGE_PULL_FAILED while the running version keeps serving", async () => {
+    const { deploymentId } = await platform.api.deploy(app.id, { image: MISSING_IMAGE });
+
+    const deployment = await waitForDeployment(deploymentId);
+    expect(deployment.status).toBe("FAILED");
+    expect(deployment.error?.code).toBe("IMAGE_PULL_FAILED");
+    expect(deployment.error?.message).toMatch(/could not be pulled/);
+
+    expect((await getViaIngress(app.hostname)).status).toBe(200);
+    expect((await platform.api.getApplication(app.id)).status).toBe("RUNNING");
+  });
+
+  it("rolls out a new version on redeploy", async () => {
+    const { deploymentId } = await platform.api.deploy(app.id, { image: SECOND_IMAGE });
+
+    const deployment = await waitForDeployment(deploymentId);
+    expect(deployment).toMatchObject({ status: "READY", image: SECOND_IMAGE });
+
+    const res = await waitForServing((server) => server?.startsWith("nginx/1.29") ?? false);
+    expect(res.headers.server).toMatch(/^nginx\/1\.29/);
+  });
+});

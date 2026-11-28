@@ -1,0 +1,67 @@
+import { createPrismaClient } from "@minipaas/db";
+import { resetDatabase, testDatabaseUrl } from "@minipaas/db/testing";
+import { createApiClient } from "./api-client.js";
+import { E2E } from "./e2e-env.js";
+import { pollUntil } from "./poll.js";
+import { type PlatformProcess, startProcess } from "./processes.js";
+
+export interface Platform {
+  api: ReturnType<typeof createApiClient>;
+  processes: PlatformProcess[];
+  logs(): string;
+  stop(): Promise<void>;
+}
+
+/** Empties the test DB, then starts the real API and worker against it and the local cluster. */
+export async function startPlatform(): Promise<Platform> {
+  const databaseUrl = testDatabaseUrl();
+  const prisma = createPrismaClient({ connectionString: databaseUrl });
+  try {
+    await resetDatabase(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+
+  const apiProcess = startProcess("api", "apps/api/dist/server.js", {
+    DATABASE_URL: databaseUrl,
+    API_HOST: "127.0.0.1",
+    API_PORT: String(E2E.apiPort),
+    APP_DOMAIN: E2E.appDomain,
+    APP_PUBLIC_PORT: String(E2E.ingressPort),
+    DEV_ADMIN_EMAIL: "e2e@localhost",
+    LOG_LEVEL: "warn",
+  });
+  const workerProcess = startProcess("worker", "apps/worker/dist/main.js", {
+    DATABASE_URL: databaseUrl,
+    KUBE_CONTEXT: E2E.kubeContext,
+    WORKER_POLL_INTERVAL_MS: "500",
+    LOG_LEVEL: "info",
+  });
+  const processes = [apiProcess, workerProcess];
+  const stop = async () => {
+    await Promise.all(processes.map((p) => p.stop()));
+  };
+
+  const api = createApiClient();
+  try {
+    await Promise.race([
+      pollUntil(api.ready, (r) => r.status === "ok", {
+        timeoutMs: 20_000,
+        intervalMs: 250,
+        waitingFor: "the API to become ready",
+      }),
+      apiProcess.exited,
+      workerProcess.exited,
+    ]);
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+
+  return {
+    api,
+    processes,
+    logs: () => processes.map((p) => `----- ${p.name} -----\n${p.logs()}`).join("\n"),
+    stop,
+  };
+}

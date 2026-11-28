@@ -1,0 +1,15 @@
+import { fileURLToPath } from "node:url";
+
+/** Settings for the end-to-end run. Overridable so CI or a busy machine can pick other ports. */
+export const E2E = {
+  repoRoot: fileURLToPath(new URL("../../../", import.meta.url)),
+  /** Not 3001, so a dev API can keep running alongside. */
+  apiPort: Number(process.env.E2E_API_PORT ?? 3101),
+  kubeContext: process.env.KUBE_CONTEXT || "k3d-minipaas",
+  /** Where Traefik is published on the host (k3d maps 8080 -> 80). */
+  ingressHost: "127.0.0.1",
+  ingressPort: Number(process.env.APP_PUBLIC_PORT ?? 8080),
+  appDomain: "localhost",
+} as const;
+
+export const apiBaseUrl = () => `http://127.0.0.1:${E2E.apiPort}`;
