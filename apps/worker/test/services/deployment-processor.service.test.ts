@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDeploymentProcessor } from "../../src/services/deployment-processor.service.js";
 import type { DeploymentContext } from "../../src/types/deployment.types.js";
-import type { ClaimedJob } from "../../src/types/job.types.js";
+import type { DeployJob } from "../../src/types/job.types.js";
 import type { RolloutObservation } from "../../src/types/rollout.types.js";
 import {
   FakeDeploymentRepository,
@@ -43,7 +43,7 @@ function setup(
     now: clock.now,
     sleep: clock.sleep,
   });
-  const run = (job: ClaimedJob = makeJob(), signal = new AbortController().signal) =>
+  const run = (job: DeployJob = makeJob(), signal = new AbortController().signal) =>
     processor.process(job, signal);
   return { jobs, deployments, gateway, clock, run };
 }

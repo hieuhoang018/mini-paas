@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@minipaas/db";
 import { createApplicationRepository } from "./repositories/application.repository.js";
+import { createDeletionRepository } from "./repositories/deletion.repository.js";
 import { createDeploymentRepository } from "./repositories/deployment.repository.js";
 import { createProjectRepository } from "./repositories/project.repository.js";
 import { createApplicationService } from "./services/application.service.js";
@@ -22,10 +23,11 @@ export function createServices(
   const projects = createProjectRepository(prisma);
   const applications = createApplicationRepository(prisma);
   const deployments = createDeploymentRepository(prisma);
+  const deletions = createDeletionRepository(prisma);
 
   return {
-    projects: createProjectService({ projects }),
-    applications: createApplicationService({ projects, applications, ...config }),
+    projects: createProjectService({ projects, deletions }),
+    applications: createApplicationService({ projects, applications, deletions, ...config }),
     deployments: createDeploymentService({ applications, deployments }),
     logs: createLogService({ projects, applications, cluster }),
   };

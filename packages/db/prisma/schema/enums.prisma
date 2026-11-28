@@ -9,6 +9,14 @@ enum ApplicationStatus {
   DEPLOYING
   RUNNING
   FAILED
+  /// Deletion requested; the worker is removing its cluster objects.
+  DELETING
+}
+
+enum ProjectStatus {
+  ACTIVE
+  /// Deletion requested; no new apps can be added.
+  DELETING
 }
 
 enum DeploymentStatus {
@@ -29,6 +37,12 @@ enum DeploymentErrorCode {
   K8S_UNAVAILABLE
   INGRESS_FAILURE
   INTERNAL_ERROR
+}
+
+enum JobKind {
+  DEPLOY
+  DELETE_APPLICATION
+  DELETE_PROJECT
 }
 
 enum JobStatus {

@@ -4,7 +4,7 @@ import { updateFencedJob } from "./job-fence.js";
 
 export interface JobRepository {
   /**
-   * Atomically claims the next job that is due (PENDING and past nextAttemptAt) or whose
+   * Atomically claims the next job of any kind that is due (PENDING and past nextAttemptAt) or whose
    * lease expired (CLAIMED by a worker that stopped renewing). Increments attemptCount.
    * Concurrent workers never get the same job (FOR UPDATE SKIP LOCKED).
    */
@@ -21,11 +21,17 @@ export interface JobRepository {
   ): Promise<void>;
   /** Unlocks the job immediately without using up the attempt (worker shutdown). */
   release(job: ClaimedJob): Promise<void>;
+  /** Marks the job FAILED without touching anything else. */
+  fail(job: ClaimedJob, errorCode: DeploymentErrorCode): Promise<void>;
 }
 
 interface ClaimedRow {
   id: string;
-  deploymentId: string;
+  kind: ClaimedJob["kind"];
+  deploymentId: string | null;
+  projectId: string | null;
+  applicationId: string | null;
+  namespace: string | null;
   attemptCount: number;
   maxAttempts: number;
   lastErrorCode: string | null;
@@ -39,14 +45,14 @@ export function createJobRepository(prisma: PrismaClient): JobRepository {
   return {
     async claimNext(workerId, leaseMs) {
       const rows = await prisma.$queryRaw<ClaimedRow[]>`
-        UPDATE deployment_jobs
+        UPDATE jobs
         SET status = 'CLAIMED',
             locked_by = ${workerId},
             locked_until = now() + ${leaseMs}::int * interval '1 millisecond',
             attempt_count = attempt_count + 1,
             updated_at = now()
         WHERE id = (
-          SELECT id FROM deployment_jobs
+          SELECT id FROM jobs
           WHERE (status = 'PENDING' AND next_attempt_at <= now())
              OR (status = 'CLAIMED' AND locked_until < now())
           ORDER BY next_attempt_at, id
@@ -54,7 +60,11 @@ export function createJobRepository(prisma: PrismaClient): JobRepository {
           LIMIT 1
         )
         RETURNING id,
+                  kind::text AS kind,
                   deployment_id AS "deploymentId",
+                  project_id AS "projectId",
+                  application_id AS "applicationId",
+                  namespace,
                   attempt_count AS "attemptCount",
                   max_attempts AS "maxAttempts",
                   last_error_code AS "lastErrorCode"`;
@@ -89,6 +99,13 @@ export function createJobRepository(prisma: PrismaClient): JobRepository {
         lockedUntil: null,
         nextAttemptAt: new Date(),
         attemptCount: { decrement: 1 },
+      }),
+
+    fail: (job, errorCode) =>
+      updateFencedJob(prisma, job, {
+        status: "FAILED",
+        lockedUntil: null,
+        lastErrorCode: errorCode,
       }),
   };
 }

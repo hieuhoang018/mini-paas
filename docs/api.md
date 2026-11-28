@@ -32,15 +32,17 @@ Every error has the same shape:
 }
 ```
 
-| Status | Code                                                     | When                                            |
-| ------ | -------------------------------------------------------- | ----------------------------------------------- |
-| 400    | `VALIDATION_FAILED`                                      | Body, params, or query failed validation        |
-| 400    | `BAD_REQUEST`                                            | Malformed JSON or similar                       |
-| 401    | `UNAUTHORIZED`                                           | No user (not reachable with dev auth)           |
-| 404    | `NOT_FOUND`                                              | Missing, or owned by another user               |
-| 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS` | Conflicts                                       |
-| 500    | `INTERNAL_ERROR`                                         | Unexpected; details are logged, never returned  |
-| 503    | `CLUSTER_UNAVAILABLE`                                    | Logs requested but the cluster can't be reached |
+| Status | Code                                                            | When                                             |
+| ------ | --------------------------------------------------------------- | ------------------------------------------------ |
+| 400    | `VALIDATION_FAILED`                                             | Body, params, or query failed validation         |
+| 400    | `BAD_REQUEST`                                                   | Malformed JSON or similar                        |
+| 400    | `CONFIRMATION_MISMATCH`                                         | A delete's `?confirm=` isn't the resource's slug |
+| 401    | `UNAUTHORIZED`                                                  | No user (not reachable with dev auth)            |
+| 404    | `NOT_FOUND`                                                     | Missing, or owned by another user                |
+| 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS`        | Conflicts                                        |
+| 409    | `APPLICATION_DELETING`, `PROJECT_DELETING`, `PROJECT_NOT_EMPTY` | Conflicts with a deletion                        |
+| 500    | `INTERNAL_ERROR`                                                | Unexpected; details are logged, never returned   |
+| 503    | `CLUSTER_UNAVAILABLE`                                           | Logs requested but the cluster can't be reached  |
 
 ## Health
 
@@ -51,19 +53,21 @@ Every error has the same shape:
 
 ## Resources
 
-| Method | Path                                              | Success |
-| ------ | ------------------------------------------------- | ------- |
-| GET    | `/api/v1/me`                                      | 200     |
-| POST   | `/api/v1/projects`                                | 201     |
-| GET    | `/api/v1/projects`                                | 200     |
-| GET    | `/api/v1/projects/:projectId`                     | 200     |
-| POST   | `/api/v1/projects/:projectId/applications`        | 201     |
-| GET    | `/api/v1/projects/:projectId/applications`        | 200     |
-| GET    | `/api/v1/applications/:applicationId`             | 200     |
-| POST   | `/api/v1/applications/:applicationId/deployments` | 202     |
-| GET    | `/api/v1/applications/:applicationId/deployments` | 200     |
-| GET    | `/api/v1/deployments/:deploymentId`               | 200     |
-| GET    | `/api/v1/applications/:applicationId/logs`        | 200     |
+| Method | Path                                                 | Success |
+| ------ | ---------------------------------------------------- | ------- |
+| GET    | `/api/v1/me`                                         | 200     |
+| POST   | `/api/v1/projects`                                   | 201     |
+| GET    | `/api/v1/projects`                                   | 200     |
+| GET    | `/api/v1/projects/:projectId`                        | 200     |
+| DELETE | `/api/v1/projects/:projectId?confirm=<slug>`         | 202     |
+| POST   | `/api/v1/projects/:projectId/applications`           | 201     |
+| GET    | `/api/v1/projects/:projectId/applications`           | 200     |
+| GET    | `/api/v1/applications/:applicationId`                | 200     |
+| DELETE | `/api/v1/applications/:applicationId?confirm=<slug>` | 202     |
+| POST   | `/api/v1/applications/:applicationId/deployments`    | 202     |
+| GET    | `/api/v1/applications/:applicationId/deployments`    | 200     |
+| GET    | `/api/v1/deployments/:deploymentId`                  | 200     |
+| GET    | `/api/v1/applications/:applicationId/logs`           | 200     |
 
 Lists return `{ "items": [...] }`. Deployment history is paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
@@ -75,7 +79,9 @@ curl -X POST localhost:3001/api/v1/projects -H 'content-type: application/json' 
   -d '{"name": "Demo Shop"}'
 ```
 
-`slug` is optional (derived from `name`) and must be unique among your projects.
+`slug` is optional (derived from `name`) and must be unique among your projects. The
+response includes `namespace` and `status` (`ACTIVE`, or `DELETING` once deletion was
+requested).
 
 ### Create an application
 
@@ -95,7 +101,7 @@ curl -X POST localhost:3001/api/v1/projects/$PROJECT_ID/applications \
 | `healthCheckPath` | no       | e.g. `/healthz`; without it, health checks are a TCP connect                                                                                              |
 
 The response includes `hostname`, `url`, `status` (`NOT_DEPLOYED`, `DEPLOYING`, `RUNNING`,
-`FAILED`) and `latestDeployment`.
+`FAILED`, `DELETING`) and `latestDeployment`.
 
 ### Deploy
 
@@ -150,3 +156,25 @@ Limits: at most 3 pods, 256 KiB per pod, and lines longer than 4096 characters a
 stripped. `pods` is empty when the app isn't running, and `lines` is empty when a
 container has nothing to show yet (or there is no previous container). Logs are not
 redacted: don't print secrets from your app.
+
+### Delete
+
+```bash
+curl -X DELETE "localhost:3001/api/v1/applications/$APP_ID?confirm=web"
+# 202 {"status": "DELETING"}
+curl -X DELETE "localhost:3001/api/v1/projects/$PROJECT_ID?confirm=demo-shop"
+```
+
+Deletes are asynchronous and need `?confirm=<slug>`, so a stray request can't remove
+anything. The [worker](worker.md) does the actual removal.
+
+- **App:** marked `DELETING` right away; new deploys get `409 APPLICATION_DELETING`. The
+  worker removes the app's Ingress, Service, and Deployment, then the app and its
+  deployment history. `GET` returns 404 once it's done. Not allowed while a deployment is
+  in progress (`409 DEPLOYMENT_IN_PROGRESS`).
+- **Project:** only once it has no apps (`409 PROJECT_NOT_EMPTY`). Marked `DELETING`, so no
+  new apps can be added (`409 PROJECT_DELETING`). The worker deletes the project's
+  namespace, then the project.
+
+Repeating a delete while it's pending is safe (no second job). If a deletion fails, the
+resource stays `DELETING` and sending the delete again retries it.

@@ -1,9 +1,9 @@
-import type { Deployment, DeploymentJob, PrismaClient } from "@minipaas/db";
+import type { Deployment, Job, PrismaClient } from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
 import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
 
-export type DeploymentWithJob = Deployment & { job: DeploymentJob | null };
+export type DeploymentWithJob = Deployment & { job: Job | null };
 
 export interface QueueDeploymentInput {
   applicationId: string;
@@ -14,7 +14,8 @@ export interface QueueDeploymentInput {
 
 export interface DeploymentRepository {
   /**
-   * Atomically: rejects if the app already has a QUEUED/APPLYING deployment, saves `config`
+   * Atomically: rejects if the app is being deleted or already has a QUEUED/APPLYING
+   * deployment, saves `config`
    * as the app's desired settings, marks the app DEPLOYING, and creates Deployment + Job.
    */
   queue(input: QueueDeploymentInput): Promise<DeploymentWithJob>;
@@ -30,8 +31,12 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
   return {
     queue: ({ applicationId, requestedById, config }) =>
       prisma.$transaction(async (tx) => {
-        // Row lock serializes concurrent deploy requests for the same app.
-        await tx.$queryRaw`SELECT id FROM applications WHERE id = ${applicationId}::uuid FOR UPDATE`;
+        // Row lock serializes concurrent deploy (and delete) requests for the same app.
+        const [locked] = await tx.$queryRaw<Array<{ status: string }>>`
+          SELECT status::text AS status FROM applications WHERE id = ${applicationId}::uuid FOR UPDATE`;
+        if (locked?.status === "DELETING") {
+          throw new ConflictError("APPLICATION_DELETING", "This app is being deleted");
+        }
 
         const active = await tx.deployment.count({
           where: { applicationId, status: { in: [...ACTIVE_STATUSES] } },

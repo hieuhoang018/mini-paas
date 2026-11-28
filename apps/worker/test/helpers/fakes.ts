@@ -1,10 +1,16 @@
 import type { AppResources } from "@minipaas/kubernetes";
 import { LeaseLostError } from "../../src/errors/lease-lost.error.js";
+import type { DeletionRepository } from "../../src/repositories/deletion.repository.js";
 import type { DeploymentRepository } from "../../src/repositories/deployment.repository.js";
 import type { JobRepository } from "../../src/repositories/job.repository.js";
 import type { DeploymentContext } from "../../src/types/deployment.types.js";
 import type { DeploymentFailure } from "../../src/types/failure.types.js";
-import type { ClaimedJob } from "../../src/types/job.types.js";
+import type {
+  ClaimedJob,
+  DeleteApplicationJob,
+  DeleteJob,
+  DeleteProjectJob,
+} from "../../src/types/job.types.js";
 import type { KubernetesGateway } from "../../src/types/kubernetes.types.js";
 import type { RolloutObservation } from "../../src/types/rollout.types.js";
 
@@ -12,7 +18,8 @@ type JobEvent =
   | { type: "renew" }
   | { type: "complete" }
   | { type: "retry"; nextAttemptAt: Date; errorCode: string }
-  | { type: "release" };
+  | { type: "release" }
+  | { type: "fail"; errorCode: string };
 
 export class FakeJobRepository implements JobRepository {
   readonly events: JobEvent[] = [];
@@ -40,6 +47,10 @@ export class FakeJobRepository implements JobRepository {
   async release(job: ClaimedJob): Promise<void> {
     this.fence(job);
     this.events.push({ type: "release" });
+  }
+  async fail(job: ClaimedJob, errorCode: string): Promise<void> {
+    this.fence(job);
+    this.events.push({ type: "fail", errorCode });
   }
   private fence(job: ClaimedJob): void {
     if (this.leaseLost) throw new LeaseLostError(job.id);
@@ -73,17 +84,47 @@ export class FakeDeploymentRepository implements DeploymentRepository {
   }
 }
 
+export class FakeDeletionRepository implements DeletionRepository {
+  readonly finished: string[] = [];
+  failedWith: string | undefined;
+
+  constructor(private readonly jobs: FakeJobRepository) {}
+
+  async finishApplicationDeletion(job: DeleteApplicationJob): Promise<void> {
+    await this.jobs.renewLease(job);
+    this.finished.push(`app:${job.applicationId}`);
+  }
+  async finishProjectDeletion(job: DeleteProjectJob): Promise<void> {
+    await this.jobs.renewLease(job);
+    this.finished.push(`project:${job.projectId}`);
+  }
+  async markFailed(job: DeleteJob, failure: { code: string }): Promise<void> {
+    await this.jobs.renewLease(job);
+    this.failedWith = failure.code;
+  }
+}
+
 /** Returns scripted observations in order; the last one repeats. */
 export class FakeGateway implements KubernetesGateway {
   readonly applied: AppResources[] = [];
+  readonly deleted: string[] = [];
   applyError: unknown;
   observeError: unknown;
+  deleteError: unknown;
 
   constructor(private readonly observations: RolloutObservation[] = []) {}
 
   async apply(resources: AppResources): Promise<void> {
     if (this.applyError) throw this.applyError;
     this.applied.push(resources);
+  }
+  async deleteAppResources(namespace: string, projectId: string, applicationId: string) {
+    if (this.deleteError) throw this.deleteError;
+    this.deleted.push(`app:${namespace}/${projectId}/${applicationId}`);
+  }
+  async deleteProjectNamespace(namespace: string, projectId: string) {
+    if (this.deleteError) throw this.deleteError;
+    this.deleted.push(`namespace:${namespace}/${projectId}`);
   }
   async observeRollout(): Promise<RolloutObservation> {
     if (this.observeError) throw this.observeError;

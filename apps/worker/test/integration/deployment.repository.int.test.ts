@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { LeaseLostError } from "../../src/errors/lease-lost.error.js";
 import { createDeploymentRepository } from "../../src/repositories/deployment.repository.js";
 import { createJobRepository } from "../../src/repositories/job.repository.js";
+import type { ClaimedJob, DeployJob } from "../../src/types/job.types.js";
+import { isDeployJob } from "../../src/utils/job-guards.js";
 import { seedQueuedDeployment, useTestDatabase } from "../helpers/test-database.js";
 
 const prisma = useTestDatabase();
@@ -9,9 +11,14 @@ const jobs = createJobRepository(prisma);
 const deployments = createDeploymentRepository(prisma);
 const LEASE = 30_000;
 
+function asDeploy(job: ClaimedJob | null): DeployJob {
+  if (!job || !isDeployJob(job)) throw new Error("expected a claimed DEPLOY job");
+  return job;
+}
+
 async function claimSeeded() {
   const seeded = await seedQueuedDeployment(prisma);
-  const job = (await jobs.claimNext("w1", LEASE))!;
+  const job = asDeploy(await jobs.claimNext("w1", LEASE));
   return { ...seeded, claimed: job };
 }
 
@@ -60,7 +67,7 @@ describe("deployment repository", () => {
     const first = (await load(deployment.id)).startedAt;
 
     await jobs.scheduleRetry(claimed, new Date(Date.now() - 1), "K8S_UNAVAILABLE");
-    const again = (await jobs.claimNext("w1", LEASE))!;
+    const again = asDeploy(await jobs.claimNext("w1", LEASE));
     await deployments.markApplying(again);
     expect((await load(deployment.id)).startedAt).toEqual(first);
   });
@@ -98,7 +105,7 @@ describe("deployment repository", () => {
         job: { create: {} },
       },
     });
-    const secondJob = (await jobs.claimNext("w1", LEASE))!;
+    const secondJob = asDeploy(await jobs.claimNext("w1", LEASE));
     expect(secondJob.deploymentId).toBe(second.id);
 
     await deployments.markFailed(secondJob, { code: "IMAGE_PULL_FAILED", safeMessage: "x" });
@@ -108,7 +115,7 @@ describe("deployment repository", () => {
 
   it("rolls back and writes nothing when the lease was taken over", async () => {
     const { deployment, claimed } = await claimSeeded();
-    await prisma.deploymentJob.update({
+    await prisma.job.update({
       where: { id: claimed.id },
       data: { lockedUntil: new Date(Date.now() - 1_000) },
     });

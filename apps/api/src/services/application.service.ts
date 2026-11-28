@@ -4,11 +4,13 @@ import {
   DEFAULT_MEMORY_MIB,
   DEFAULT_REPLICAS,
 } from "../constants/defaults.js";
+import { ConfirmationError } from "../errors/confirmation.error.js";
 import { NotFoundError } from "../errors/not-found.error.js";
 import type {
   ApplicationRepository,
   ApplicationWithLatest,
 } from "../repositories/application.repository.js";
+import type { DeletionRepository } from "../repositories/deletion.repository.js";
 import type { ProjectRepository } from "../repositories/project.repository.js";
 import type { CreateApplicationBody } from "../schemas/application.schemas.js";
 import type { CurrentUser } from "../types/user.types.js";
@@ -19,12 +21,15 @@ export interface ApplicationService {
   create(user: CurrentUser, projectId: string, input: CreateApplicationBody): Promise<Application>;
   list(user: CurrentUser, projectId: string): Promise<ApplicationWithLatest[]>;
   get(user: CurrentUser, applicationId: string): Promise<ApplicationWithLatest>;
+  /** Queues removal of the app's cluster objects and record. `confirm` must be its slug. */
+  delete(user: CurrentUser, applicationId: string, confirm: string): Promise<void>;
   publicUrl(app: Pick<Application, "hostname">): string;
 }
 
 export interface ApplicationServiceDeps {
   projects: ProjectRepository;
   applications: ApplicationRepository;
+  deletions: DeletionRepository;
   appDomain: string;
   appPublicPort: number;
 }
@@ -65,6 +70,13 @@ export function createApplicationService(deps: ApplicationServiceDeps): Applicat
       const app = await applications.findByIdForOwner(applicationId, user.id);
       if (!app) throw new NotFoundError("Application");
       return app;
+    },
+
+    async delete(user, applicationId, confirm) {
+      const app = await applications.findByIdForOwner(applicationId, user.id);
+      if (!app) throw new NotFoundError("Application");
+      if (confirm !== app.slug) throw new ConfirmationError(app.slug);
+      await deps.deletions.requestApplicationDeletion(app.id, user.id);
     },
 
     publicUrl: (app) => publicAppUrl(app.hostname, deps.appPublicPort),

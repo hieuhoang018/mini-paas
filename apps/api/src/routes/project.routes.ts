@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { toProjectDto } from "../mappers/project.mapper.js";
+import { deleteQuerySchema } from "../schemas/delete.schemas.js";
 import { createProjectBodySchema, projectParamsSchema } from "../schemas/project.schemas.js";
 import type { ProjectService } from "../services/project.service.js";
 import { parseWith } from "../utils/parse-with.js";
@@ -22,5 +23,12 @@ export const projectRoutes: FastifyPluginAsync<{ projects: ProjectService }> = a
   app.get("/projects/:projectId", async (request) => {
     const { projectId } = parseWith(projectParamsSchema, request.params);
     return toProjectDto(await projects.get(request.currentUser, projectId));
+  });
+
+  app.delete("/projects/:projectId", async (request, reply) => {
+    const { projectId } = parseWith(projectParamsSchema, request.params);
+    const { confirm } = parseWith(deleteQuerySchema, request.query);
+    await projects.delete(request.currentUser, projectId, confirm);
+    return reply.code(202).send({ status: "DELETING" });
   });
 };

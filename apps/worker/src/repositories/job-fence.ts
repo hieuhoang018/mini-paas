@@ -2,8 +2,8 @@ import type { Prisma } from "@minipaas/db";
 import { LeaseLostError } from "../errors/lease-lost.error.js";
 import type { ClaimedJob } from "../types/job.types.js";
 
-type JobUpdate = Prisma.DeploymentJobUpdateManyMutationInput;
-type Client = Pick<Prisma.TransactionClient, "deploymentJob">;
+type JobUpdate = Prisma.JobUpdateManyMutationInput;
+type Client = Pick<Prisma.TransactionClient, "job">;
 
 /**
  * Updates the job only while this worker still holds it (status CLAIMED, locked_by = us).
@@ -16,7 +16,7 @@ export async function updateFencedJob(
   job: ClaimedJob,
   data: JobUpdate,
 ): Promise<void> {
-  const { count } = await client.deploymentJob.updateMany({
+  const { count } = await client.job.updateMany({
     where: { id: job.id, lockedBy: job.lockedBy, status: "CLAIMED" },
     data,
   });

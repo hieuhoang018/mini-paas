@@ -10,4 +10,11 @@ export interface KubernetesGateway {
     name: string,
     applicationId: string,
   ): Promise<RolloutObservation>;
+  /**
+   * Deletes the app's Ingress, Service, and Deployment, each only if MiniPaaS owns it for this
+   * project and app. Objects already gone are fine. Idempotent.
+   */
+  deleteAppResources(namespace: string, projectId: string, applicationId: string): Promise<void>;
+  /** Deletes the project namespace (and everything in it) only if MiniPaaS owns it for this project. */
+  deleteProjectNamespace(namespace: string, projectId: string): Promise<void>;
 }

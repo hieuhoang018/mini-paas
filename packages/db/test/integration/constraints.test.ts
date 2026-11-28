@@ -62,7 +62,7 @@ describe("uniqueness", () => {
     const app = await createApplication(prisma, project.id);
     const deployment = await queueDeployment(prisma, app.id, user.id);
     await expect(
-      prisma.deploymentJob.create({ data: { deploymentId: deployment.id } }),
+      prisma.job.create({ data: { deploymentId: deployment.id } }),
     ).rejects.toMatchObject(UNIQUE_VIOLATION);
   });
 });
@@ -90,6 +90,56 @@ describe("delete rules", () => {
 
     await prisma.application.delete({ where: { id: app.id } });
     expect(await prisma.deployment.count()).toBe(0);
-    expect(await prisma.deploymentJob.count()).toBe(0);
+    expect(await prisma.job.count()).toBe(0);
+  });
+
+  it("deleting an application keeps its delete job (no foreign key to the target)", async () => {
+    const user = await createUser(prisma);
+    const project = await createProject(prisma, user.id);
+    const app = await createApplication(prisma, project.id);
+    await prisma.job.create({
+      data: {
+        kind: "DELETE_APPLICATION",
+        projectId: project.id,
+        applicationId: app.id,
+        namespace: project.namespaceName,
+      },
+    });
+
+    await prisma.application.delete({ where: { id: app.id } });
+    expect(await prisma.job.count({ where: { kind: "DELETE_APPLICATION" } })).toBe(1);
+  });
+});
+
+describe("job targets (CHECK constraint)", () => {
+  it("a DEPLOY job must reference a deployment", async () => {
+    await expect(prisma.job.create({ data: { kind: "DEPLOY" } })).rejects.toThrow();
+  });
+
+  it("a delete job must not reference a deployment and needs its target", async () => {
+    const user = await createUser(prisma);
+    const project = await createProject(prisma, user.id);
+    const app = await createApplication(prisma, project.id);
+    const deployment = await queueDeployment(prisma, app.id, user.id);
+
+    await expect(
+      prisma.job.create({
+        data: {
+          kind: "DELETE_APPLICATION",
+          deploymentId: deployment.id,
+          projectId: project.id,
+          applicationId: app.id,
+          namespace: project.namespaceName,
+        },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.job.create({ data: { kind: "DELETE_APPLICATION", projectId: project.id } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.job.create({
+        data: { kind: "DELETE_PROJECT", projectId: project.id, namespace: project.namespaceName },
+      }),
+    ).resolves.toMatchObject({ kind: "DELETE_PROJECT", applicationId: null });
   });
 });

@@ -29,7 +29,15 @@ export function createApplicationRepository(prisma: PrismaClient): ApplicationRe
   return {
     async create({ image, ...data }) {
       try {
-        return await prisma.application.create({ data: { ...data, imageReference: image } });
+        return await prisma.$transaction(async (tx) => {
+          // Shared lock: waits for (and is blocked by) a concurrent project deletion request.
+          const [project] = await tx.$queryRaw<Array<{ status: string }>>`
+            SELECT status::text AS status FROM projects WHERE id = ${data.projectId}::uuid FOR SHARE`;
+          if (project?.status === "DELETING") {
+            throw new ConflictError("PROJECT_DELETING", "This project is being deleted");
+          }
+          return tx.application.create({ data: { ...data, imageReference: image } });
+        });
       } catch (err) {
         const constraint = uniqueViolationConstraint(err);
         if (constraint === "applications_project_id_slug_key") {

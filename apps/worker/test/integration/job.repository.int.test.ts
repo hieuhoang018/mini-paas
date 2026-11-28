@@ -14,13 +14,15 @@ describe("job repository", () => {
     const claimed = await jobs.claimNext("w1", LEASE);
     expect(claimed).toMatchObject({
       id: job.id,
+      kind: "DEPLOY",
       deploymentId: deployment.id,
+      projectId: null,
       attemptCount: 1,
       maxAttempts: 5,
       lockedBy: "w1",
     });
 
-    const row = await prisma.deploymentJob.findUniqueOrThrow({ where: { id: job.id } });
+    const row = await prisma.job.findUniqueOrThrow({ where: { id: job.id } });
     expect(row.status).toBe("CLAIMED");
     expect(row.lockedBy).toBe("w1");
     expect(row.lockedUntil!.getTime()).toBeGreaterThan(Date.now());
@@ -29,7 +31,7 @@ describe("job repository", () => {
 
   it("doesn't claim a job before its nextAttemptAt", async () => {
     const { job } = await seedQueuedDeployment(prisma);
-    await prisma.deploymentJob.update({
+    await prisma.job.update({
       where: { id: job.id },
       data: { nextAttemptAt: new Date(Date.now() + 60_000) },
     });
@@ -50,7 +52,7 @@ describe("job repository", () => {
   it("lets another worker reclaim a job whose lease expired", async () => {
     await seedQueuedDeployment(prisma);
     const first = await jobs.claimNext("w1", LEASE);
-    await prisma.deploymentJob.update({
+    await prisma.job.update({
       where: { id: first!.id },
       data: { lockedUntil: new Date(Date.now() - 1_000) },
     });
@@ -70,7 +72,7 @@ describe("job repository", () => {
     const later = new Date(Date.now() + 60_000);
 
     await jobs.scheduleRetry(claimed, later, "K8S_UNAVAILABLE");
-    const row = await prisma.deploymentJob.findUniqueOrThrow({ where: { id: claimed.id } });
+    const row = await prisma.job.findUniqueOrThrow({ where: { id: claimed.id } });
     expect(row).toMatchObject({
       status: "PENDING",
       lockedBy: null,
@@ -99,5 +101,36 @@ describe("job repository", () => {
 
     await jobs.release(claimed);
     expect(await jobs.claimNext("w2", LEASE)).toMatchObject({ id: claimed.id, attemptCount: 1 });
+  });
+
+  it("claims delete jobs with their target snapshot", async () => {
+    const { project, app } = await seedQueuedDeployment(prisma);
+    await prisma.job.deleteMany();
+    const job = await prisma.job.create({
+      data: {
+        kind: "DELETE_APPLICATION",
+        projectId: project.id,
+        applicationId: app.id,
+        namespace: project.namespaceName,
+      },
+    });
+
+    expect(await jobs.claimNext("w1", LEASE)).toMatchObject({
+      id: job.id,
+      kind: "DELETE_APPLICATION",
+      deploymentId: null,
+      projectId: project.id,
+      applicationId: app.id,
+      namespace: project.namespaceName,
+    });
+  });
+
+  it("fails a job without touching anything else", async () => {
+    await seedQueuedDeployment(prisma);
+    const claimed = (await jobs.claimNext("w1", LEASE))!;
+
+    await jobs.fail(claimed, "INTERNAL_ERROR");
+    const row = await prisma.job.findUniqueOrThrow({ where: { id: claimed.id } });
+    expect(row).toMatchObject({ status: "FAILED", lastErrorCode: "INTERNAL_ERROR" });
   });
 });

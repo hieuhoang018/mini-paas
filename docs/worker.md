@@ -1,8 +1,9 @@
 # Deployment worker
 
-`apps/worker` turns queued deployments into running apps. It polls PostgreSQL for jobs the
-API created, applies the app's Kubernetes objects, waits for the rollout, and records the
-result. The API never talks to the cluster to deploy.
+`apps/worker` does every change to the cluster. It polls PostgreSQL for jobs the API
+created: **deploy** jobs (apply the app's Kubernetes objects, wait for the rollout, record
+the result) and **delete** jobs (remove an app's or project's objects, then its record). The
+API never writes to the cluster.
 
 ## Running locally
 
@@ -34,6 +35,20 @@ Run it next to the API (`pnpm --filter @minipaas/api dev`), queue a deployment (
 A failed update never takes down the previous revision: the old pod keeps serving until
 a new one is ready. In that case the app stays `RUNNING` and the failed deployment shows in
 its history.
+
+## What a deletion does
+
+- **App:** deletes its Ingress (so traffic stops first), Service, and Deployment, then the
+  app's database record with its deployment history. Pods are cleaned up by Kubernetes
+  right after.
+- **Project:** deletes the project's namespace, which takes everything left in it, then the
+  project record. The namespace finishes terminating in the background; its name is never
+  reused.
+
+Before deleting anything, the worker reads the object and checks it is labelled as managed
+by MiniPaaS **and** belongs to that project (and app). If not, it refuses and fails the job
+without retrying. Objects that are already gone count as deleted, so a retried deletion
+just finishes the job. Delete jobs use the same claim, lease, and retry rules as deploys.
 
 ## Failures and retries
 

@@ -6,7 +6,13 @@ import {
   KubernetesObjectApi,
   PatchStrategy,
 } from "@kubernetes/client-node";
-import { LABEL_APPLICATION_ID } from "@minipaas/kubernetes";
+import {
+  LABEL_APPLICATION_ID,
+  LABEL_MANAGED_BY,
+  LABEL_PROJECT_ID,
+  MANAGED_BY_VALUE,
+  workloadName,
+} from "@minipaas/kubernetes";
 import { FIELD_MANAGER } from "../../constants/defaults.js";
 import { KubernetesApplyError } from "../../errors/kubernetes-apply.error.js";
 import { OwnershipConflictError } from "../../errors/ownership-conflict.error.js";
@@ -34,6 +40,27 @@ export function createKubernetesGateway(kc: KubeConfig): KubernetesGateway {
     } catch (err) {
       if (httpStatusCode(err) === 404) return null;
       throw err;
+    }
+  }
+
+  /** Deletes `target` if it exists and carries `ownerLabels`; refuses anything else. */
+  async function deleteOwned(
+    target: KubernetesObject,
+    ownerLabels: Record<string, string>,
+  ): Promise<void> {
+    const kind = target.kind ?? "object";
+    try {
+      const existing = await readIfExists(target);
+      if (!existing) return;
+      if (!isOwnedObject(existing.metadata?.labels, ownerLabels)) {
+        throw new OwnershipConflictError(kind, target.metadata?.name ?? "");
+      }
+      // Background: the object goes now; Kubernetes garbage-collects its pods afterwards.
+      await objects.delete(target, undefined, undefined, undefined, undefined, "Background");
+    } catch (err) {
+      if (err instanceof OwnershipConflictError) throw err;
+      if (httpStatusCode(err) === 404) return; // Deleted in the meantime.
+      throw new KubernetesApplyError(kind, err);
     }
   }
 
@@ -83,6 +110,29 @@ export function createKubernetesGateway(kc: KubeConfig): KubernetesGateway {
         deployment: deployment ? toDeploymentObservation(deployment) : null,
         pods: pods.items.map(toPodObservation),
       };
+    },
+
+    async deleteAppResources(namespace, projectId, applicationId) {
+      const name = workloadName(applicationId);
+      const owner = {
+        [LABEL_MANAGED_BY]: MANAGED_BY_VALUE,
+        [LABEL_PROJECT_ID]: projectId,
+        [LABEL_APPLICATION_ID]: applicationId,
+      };
+      // Ingress first, so traffic stops routing before the backends disappear.
+      const targets: KubernetesObject[] = [
+        { apiVersion: "networking.k8s.io/v1", kind: "Ingress", metadata: { name, namespace } },
+        { apiVersion: "v1", kind: "Service", metadata: { name, namespace } },
+        { apiVersion: "apps/v1", kind: "Deployment", metadata: { name, namespace } },
+      ];
+      for (const target of targets) await deleteOwned(target, owner);
+    },
+
+    async deleteProjectNamespace(namespace, projectId) {
+      await deleteOwned(
+        { apiVersion: "v1", kind: "Namespace", metadata: { name: namespace } },
+        { [LABEL_MANAGED_BY]: MANAGED_BY_VALUE, [LABEL_PROJECT_ID]: projectId },
+      );
     },
   };
 }

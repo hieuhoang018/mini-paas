@@ -7,6 +7,7 @@ export function toProjectDto(project: Project): ProjectDto {
     name: project.name,
     slug: project.slug,
     namespace: project.namespaceName,
+    status: project.status,
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   };

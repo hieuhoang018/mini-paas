@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { ApplicationView, DeploymentView, ProjectView } from "../helpers/api-client.js";
-import { deleteProjectNamespace } from "../helpers/cluster.js";
+import { deleteProjectNamespace, namespacePhase, remainingRoutes } from "../helpers/cluster.js";
 import { getViaIngress } from "../helpers/ingress-http.js";
 import { type Platform, startPlatform } from "../helpers/platform.js";
 import { pollUntil } from "../helpers/poll.js";
@@ -106,5 +106,43 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
 
     const res = await waitForServing((server) => server?.startsWith("nginx/1.29") ?? false);
     expect(res.headers.server).toMatch(/^nginx\/1\.29/);
+  });
+
+  it("refuses to delete a project that still has apps", async () => {
+    const status = await platform.api.status(
+      "DELETE",
+      `/api/v1/projects/${project!.id}?confirm=${project!.slug}`,
+    );
+    expect(status).toBe(409);
+  });
+
+  it("deletes the app: route, cluster objects, and record are gone", async () => {
+    expect(await platform.api.deleteApplication(app.id, app.slug)).toEqual({ status: "DELETING" });
+
+    await pollUntil(
+      () => platform.api.status("GET", `/api/v1/applications/${app.id}`),
+      (code) => code === 404,
+      { timeoutMs: 30_000, intervalMs: 500, waitingFor: "the app record to be deleted" },
+    );
+    expect(await remainingRoutes(project!.namespace)).toEqual([]);
+    // Traefik answers 404 once no Ingress matches the hostname.
+    await pollUntil(
+      () => getViaIngress(app.hostname),
+      (res) => res.status === 404,
+      { timeoutMs: 15_000, intervalMs: 500, waitingFor: `${app.hostname} to stop routing` },
+    );
+  });
+
+  it("deletes the project and its namespace", async () => {
+    expect(await platform.api.deleteProject(project!.id, project!.slug)).toEqual({
+      status: "DELETING",
+    });
+
+    await pollUntil(
+      () => platform.api.status("GET", `/api/v1/projects/${project!.id}`),
+      (code) => code === 404,
+      { timeoutMs: 30_000, intervalMs: 500, waitingFor: "the project record to be deleted" },
+    );
+    expect(["Terminating", "gone"]).toContain(await namespacePhase(project!.namespace));
   });
 });

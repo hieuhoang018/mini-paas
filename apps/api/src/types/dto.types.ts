@@ -11,6 +11,7 @@ export interface ProjectDto {
   name: string;
   slug: string;
   namespace: string;
+  status: string;
   createdAt: string;
   updatedAt: string;
 }

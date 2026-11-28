@@ -9,6 +9,7 @@ export interface DeploymentView {
 
 export interface ApplicationView {
   id: string;
+  slug: string;
   hostname: string;
   url: string;
   status: string;
@@ -20,6 +21,7 @@ export interface LogsView {
 
 export interface ProjectView {
   id: string;
+  slug: string;
   namespace: string;
 }
 
@@ -36,7 +38,13 @@ export function createApiClient(baseUrl = apiBaseUrl()) {
     return JSON.parse(text) as T;
   }
 
+  /** Status code only, for checking errors and 404s. */
+  async function status(method: string, path: string): Promise<number> {
+    return (await fetch(`${baseUrl}${path}`, { method })).status;
+  }
+
   return {
+    status,
     ready: () => call<{ status: string }>("GET", "/health/ready"),
     createProject: (name: string) => call<ProjectView>("POST", "/api/v1/projects", { name }),
     createApplication: (projectId: string, body: Record<string, unknown>) =>
@@ -49,6 +57,10 @@ export function createApiClient(baseUrl = apiBaseUrl()) {
         overrides,
       ),
     getDeployment: (id: string) => call<DeploymentView>("GET", `/api/v1/deployments/${id}`),
+    deleteApplication: (id: string, confirm: string) =>
+      call<{ status: string }>("DELETE", `/api/v1/applications/${id}?confirm=${confirm}`),
+    deleteProject: (id: string, confirm: string) =>
+      call<{ status: string }>("DELETE", `/api/v1/projects/${id}?confirm=${confirm}`),
     getLogs: (applicationId: string, tail = 50) =>
       call<LogsView>("GET", `/api/v1/applications/${applicationId}/logs?tail=${tail}`),
   };

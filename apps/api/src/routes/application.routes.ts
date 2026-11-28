@@ -4,6 +4,7 @@ import {
   applicationParamsSchema,
   createApplicationBodySchema,
 } from "../schemas/application.schemas.js";
+import { deleteQuerySchema } from "../schemas/delete.schemas.js";
 import { projectParamsSchema } from "../schemas/project.schemas.js";
 import type { ApplicationService } from "../services/application.service.js";
 import { parseWith } from "../utils/parse-with.js";
@@ -31,5 +32,12 @@ export const applicationRoutes: FastifyPluginAsync<{ applications: ApplicationSe
   app.get("/applications/:applicationId", async (request) => {
     const { applicationId } = parseWith(applicationParamsSchema, request.params);
     return dto(await applications.get(request.currentUser, applicationId));
+  });
+
+  app.delete("/applications/:applicationId", async (request, reply) => {
+    const { applicationId } = parseWith(applicationParamsSchema, request.params);
+    const { confirm } = parseWith(deleteQuerySchema, request.query);
+    await applications.delete(request.currentUser, applicationId, confirm);
+    return reply.code(202).send({ status: "DELETING" });
   });
 };

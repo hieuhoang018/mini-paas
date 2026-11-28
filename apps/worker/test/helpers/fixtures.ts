@@ -1,6 +1,10 @@
 import { pino } from "pino";
 import type { DeploymentContext } from "../../src/types/deployment.types.js";
-import type { ClaimedJob } from "../../src/types/job.types.js";
+import type {
+  DeleteApplicationJob,
+  DeleteProjectJob,
+  DeployJob,
+} from "../../src/types/job.types.js";
 import type {
   DeploymentObservation,
   PodObservation,
@@ -12,9 +16,51 @@ export const OLD_DEPLOYMENT_ID = "0197a000-0000-7000-8000-00000000d000";
 
 export const silentLogger = pino({ level: "silent" });
 
-export function makeJob(overrides: Partial<ClaimedJob> = {}): ClaimedJob {
+export const PROJECT_ID = "0197a000-0000-7000-8000-00000000a001";
+export const APPLICATION_ID = "0197a000-0000-7000-8000-00000000b001";
+export const NAMESPACE = "mp-0197a0000000";
+
+const jobBase = {
+  id: "0197a000-0000-7000-8000-00000000f001",
+  attemptCount: 1,
+  maxAttempts: 5,
+  lastErrorCode: null,
+  lockedBy: "worker-test",
+};
+
+export function makeDeleteAppJob(
+  overrides: Partial<DeleteApplicationJob> = {},
+): DeleteApplicationJob {
+  return {
+    ...jobBase,
+    kind: "DELETE_APPLICATION",
+    deploymentId: null,
+    projectId: PROJECT_ID,
+    applicationId: APPLICATION_ID,
+    namespace: NAMESPACE,
+    ...overrides,
+  };
+}
+
+export function makeDeleteProjectJob(overrides: Partial<DeleteProjectJob> = {}): DeleteProjectJob {
+  return {
+    ...jobBase,
+    kind: "DELETE_PROJECT",
+    deploymentId: null,
+    projectId: PROJECT_ID,
+    applicationId: null,
+    namespace: NAMESPACE,
+    ...overrides,
+  };
+}
+
+export function makeJob(overrides: Partial<DeployJob> = {}): DeployJob {
   return {
     id: "0197a000-0000-7000-8000-00000000f001",
+    kind: "DEPLOY",
+    projectId: null,
+    applicationId: null,
+    namespace: null,
     deploymentId: DEPLOYMENT_ID,
     attemptCount: 1,
     maxAttempts: 5,
@@ -28,9 +74,9 @@ export function makeContext(overrides: Partial<DeploymentContext> = {}): Deploym
   return {
     deploymentId: DEPLOYMENT_ID,
     status: "QUEUED",
-    projectId: "0197a000-0000-7000-8000-00000000a001",
-    namespace: "mp-0197a0000000",
-    applicationId: "0197a000-0000-7000-8000-00000000b001",
+    projectId: PROJECT_ID,
+    namespace: NAMESPACE,
+    applicationId: APPLICATION_ID,
     hostname: "hello.localhost",
     image: "nginx:1.28-alpine",
     containerPort: 80,

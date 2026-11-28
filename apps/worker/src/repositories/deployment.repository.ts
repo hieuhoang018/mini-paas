@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@minipaas/db";
 import type { DeploymentContext } from "../types/deployment.types.js";
 import type { DeploymentFailure } from "../types/failure.types.js";
-import type { ClaimedJob } from "../types/job.types.js";
+import type { DeployJob } from "../types/job.types.js";
 import { updateFencedJob } from "./job-fence.js";
 
 /**
@@ -11,16 +11,16 @@ import { updateFencedJob } from "./job-fence.js";
 export interface DeploymentRepository {
   loadContext(deploymentId: string): Promise<DeploymentContext | null>;
   /** QUEUED -> APPLYING; sets startedAt on the first attempt only. */
-  markApplying(job: ClaimedJob): Promise<void>;
+  markApplying(job: DeployJob): Promise<void>;
   /** Deployment READY, app RUNNING, job DONE. */
-  markReady(job: ClaimedJob): Promise<void>;
+  markReady(job: DeployJob): Promise<void>;
   /**
    * Deployment FAILED with a safe reason, job FAILED. The app becomes FAILED only if it never
    * had a successful deployment: otherwise the previous revision keeps serving (rolling update
    * with maxUnavailable 0), so it stays RUNNING.
    */
   markFailed(
-    job: ClaimedJob,
+    job: DeployJob,
     failure: Pick<DeploymentFailure, "code" | "safeMessage">,
   ): Promise<void>;
 }

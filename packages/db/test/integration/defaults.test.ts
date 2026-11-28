@@ -25,6 +25,11 @@ describe("column defaults", () => {
     expect(app).toMatchObject({ status: "NOT_DEPLOYED", replicas: 1, healthCheckPath: null });
   });
 
+  it("a new project is ACTIVE", async () => {
+    const user = await createUser(prisma);
+    expect((await createProject(prisma, user.id)).status).toBe("ACTIVE");
+  });
+
   it("a queued deployment starts QUEUED with a PENDING job ready to claim now", async () => {
     const user = await createUser(prisma);
     const project = await createProject(prisma, user.id);
@@ -34,6 +39,7 @@ describe("column defaults", () => {
 
     expect(deployment).toMatchObject({ status: "QUEUED", errorCode: null, startedAt: null });
     expect(deployment.job).toMatchObject({
+      kind: "DEPLOY",
       status: "PENDING",
       attemptCount: 0,
       maxAttempts: 5,

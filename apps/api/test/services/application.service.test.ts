@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { NotFoundError } from "../../src/errors/not-found.error.js";
 import { createApplicationService } from "../../src/services/application.service.js";
-import { fakeApplicationRepository, fakeProjectRepository } from "../helpers/fake-repositories.js";
+import {
+  fakeApplicationRepository,
+  fakeDeletionRepository,
+  fakeProjectRepository,
+} from "../helpers/fake-repositories.js";
 import { ALICE, BOB, makeApplication, makeProject } from "../helpers/fixtures.js";
 
 function setup() {
@@ -9,13 +13,15 @@ function setup() {
   const app = makeApplication({ projectId: project.id });
   const projects = fakeProjectRepository([project]);
   const applications = fakeApplicationRepository([{ app, ownerId: ALICE.id }]);
+  const deletions = fakeDeletionRepository();
   const service = createApplicationService({
     projects: projects.repo,
     applications: applications.repo,
+    deletions: deletions.repo,
     appDomain: "localhost",
     appPublicPort: 8080,
   });
-  return { service, project, app, created: applications.created };
+  return { service, project, app, created: applications.created, deletions: deletions.requests };
 }
 
 describe("ApplicationService", () => {
@@ -73,5 +79,26 @@ describe("ApplicationService", () => {
     expect(setup().service.publicUrl({ hostname: "web.localhost" })).toBe(
       "http://web.localhost:8080",
     );
+  });
+
+  describe("delete", () => {
+    it("queues deletion when confirm matches the app slug", async () => {
+      const { service, app, deletions } = setup();
+      await service.delete(ALICE, app.id, app.slug);
+      expect(deletions).toEqual([{ kind: "application", id: app.id, requestedById: ALICE.id }]);
+    });
+
+    it("rejects a mismatched confirm without queueing anything", async () => {
+      const { service, app, deletions } = setup();
+      await expect(service.delete(ALICE, app.id, "nope")).rejects.toMatchObject({
+        code: "CONFIRMATION_MISMATCH",
+      });
+      expect(deletions).toEqual([]);
+    });
+
+    it("returns 404 for another user's app", async () => {
+      const { service, app } = setup();
+      await expect(service.delete(BOB, app.id, app.slug)).rejects.toBeInstanceOf(NotFoundError);
+    });
   });
 });

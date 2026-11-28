@@ -21,6 +21,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     name: "Shop",
     slug: "shop",
     namespaceName: "mp-0190a0000000",
+    status: "ACTIVE",
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,

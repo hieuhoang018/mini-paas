@@ -1,12 +1,13 @@
 model Project {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  ownerId       String   @map("owner_id") @db.Uuid
+  id            String        @id @default(uuid(7)) @db.Uuid
+  ownerId       String        @map("owner_id") @db.Uuid
   name          String
   slug          String
   /// Set once at creation (projectNamespaceName in @minipaas/kubernetes); never changes.
-  namespaceName String   @unique @map("namespace_name")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  namespaceName String        @unique @map("namespace_name")
+  status        ProjectStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   // Restrict: deleting a user must not silently orphan cluster resources.
   owner        User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)

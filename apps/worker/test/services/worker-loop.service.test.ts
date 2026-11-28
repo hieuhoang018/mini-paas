@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkerLoop } from "../../src/services/worker-loop.service.js";
 import type { ClaimedJob } from "../../src/types/job.types.js";
-import type { DeploymentProcessor } from "../../src/types/processor.types.js";
+import type { JobProcessor } from "../../src/types/processor.types.js";
 import { FakeJobRepository } from "../helpers/fakes.js";
 import { makeJob, silentLogger } from "../helpers/fixtures.js";
 
@@ -10,7 +10,7 @@ function setup(processorImpl?: (job: ClaimedJob) => Promise<never>) {
   const processed: string[] = [];
   const controller = new AbortController();
   const sleeps: number[] = [];
-  const processor: DeploymentProcessor = {
+  const processor: JobProcessor = {
     process: async (job) => {
       processed.push(job.id);
       if (processorImpl) return processorImpl(job);

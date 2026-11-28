@@ -7,6 +7,7 @@ import type {
   DeploymentRepository,
   QueueDeploymentInput,
 } from "../../src/repositories/deployment.repository.js";
+import type { DeletionRepository } from "../../src/repositories/deletion.repository.js";
 import type { ProjectRepository } from "../../src/repositories/project.repository.js";
 import { makeApplication, makeDeployment } from "./fixtures.js";
 
@@ -16,7 +17,7 @@ export function fakeProjectRepository(seed: Project[] = []) {
   const repo: ProjectRepository = {
     async create(data) {
       const now = new Date();
-      const project = { ...data, createdAt: now, updatedAt: now };
+      const project = { ...data, status: "ACTIVE" as const, createdAt: now, updatedAt: now };
       rows.push(project);
       return project;
     },
@@ -62,4 +63,20 @@ export function fakeDeploymentRepository() {
     findByIdForOwner: async () => null,
   };
   return { repo, queued };
+}
+
+export function fakeDeletionRepository() {
+  const requests: Array<{ kind: "application" | "project"; id: string; requestedById: string }> =
+    [];
+  const repo: DeletionRepository = {
+    async requestApplicationDeletion(id, requestedById) {
+      requests.push({ kind: "application", id, requestedById });
+      return "job-1";
+    },
+    async requestProjectDeletion(id, requestedById) {
+      requests.push({ kind: "project", id, requestedById });
+      return "job-2";
+    },
+  };
+  return { repo, requests };
 }

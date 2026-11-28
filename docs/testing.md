@@ -22,8 +22,12 @@ like a user would:
 4. Deploy a missing image, expect `FAILED` / `IMAGE_PULL_FAILED`, and check the running
    version still serves.
 5. Redeploy `nginx:1.29-alpine` and check the new version serves.
+6. Try to delete the project while it still has the app (expect 409).
+7. Delete the app: its record, Service, and Ingress are gone and Traefik returns 404.
+8. Delete the project: its record is gone and its namespace is terminating.
 
-Each run uses a random app name (`e2e-xxxxxx`). It deletes its own namespace at the end,
+Each run uses a random app name (`e2e-xxxxxx`) and removes everything through the API in
+its last steps. As a fallback (e.g. when a step fails), it also deletes its own namespace,
 after checking the namespace belongs to its project. If a prerequisite is missing (built
 apps, the cluster, Traefik), it fails right away and says what to run. When a step fails,
 the API and worker logs are printed.
