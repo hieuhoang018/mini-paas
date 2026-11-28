@@ -1,3 +1,4 @@
+import type { V1ContainerStatus } from "@kubernetes/client-node";
 import { ANNOTATION_DEPLOYMENT_ID } from "@minipaas/kubernetes";
 import { describe, expect, it } from "vitest";
 import { toPodSummary } from "../../src/mappers/pod.mapper.js";
@@ -24,6 +25,7 @@ describe("toPodSummary", () => {
       phase: "Running",
       ready: true,
       restartCount: 2,
+      reason: null,
       createdAt: "2026-11-28T10:00:00.000Z",
     });
   });
@@ -36,4 +38,41 @@ describe("toPodSummary", () => {
       createdAt: null,
     });
   });
+
+  it.each([
+    [
+      "a waiting reason",
+      { containerStatuses: [status({ state: { waiting: { reason: "CrashLoopBackOff" } } })] },
+      "CrashLoopBackOff",
+    ],
+    [
+      "how the last container ended",
+      {
+        containerStatuses: [
+          status({ lastState: { terminated: { reason: "OOMKilled", exitCode: 137 } } }),
+        ],
+      },
+      "OOMKilled",
+    ],
+    [
+      "an unschedulable pod",
+      { conditions: [{ type: "PodScheduled", status: "False", reason: "Unschedulable" }] },
+      "Unschedulable",
+    ],
+    [
+      "a clean exit (not a problem)",
+      {
+        containerStatuses: [
+          status({ lastState: { terminated: { reason: "Completed", exitCode: 0 } } }),
+        ],
+      },
+      null,
+    ],
+  ])("explains an unhealthy pod with %s", (_label, podStatus, reason) => {
+    expect(toPodSummary({ metadata: { name: "p" }, status: podStatus }).reason).toBe(reason);
+  });
 });
+
+function status(overrides: Partial<V1ContainerStatus>): V1ContainerStatus {
+  return { name: "app", image: "x", imageID: "", ready: false, restartCount: 0, ...overrides };
+}

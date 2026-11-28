@@ -11,6 +11,23 @@ export function toPodSummary(pod: V1Pod): PodSummary {
     phase: pod.status?.phase ?? "Unknown",
     ready: containers.length > 0 && containers.every((c) => c.ready),
     restartCount: containers.reduce((sum, c) => sum + c.restartCount, 0),
+    reason: unhealthyReason(pod),
     createdAt: created ? new Date(created).toISOString() : null,
   };
+}
+
+/** The most useful "why": a container stuck waiting, else how the last one ended (if badly). */
+function unhealthyReason(pod: V1Pod): string | null {
+  const containers = pod.status?.containerStatuses ?? [];
+  for (const c of containers) {
+    if (c.state?.waiting?.reason) return c.state.waiting.reason;
+  }
+  for (const c of containers) {
+    const last = c.lastState?.terminated;
+    if (last?.reason && last.reason !== "Completed") return last.reason;
+  }
+  const unschedulable = pod.status?.conditions?.find(
+    (c) => c.type === "PodScheduled" && c.status === "False",
+  );
+  return unschedulable?.reason ?? null;
 }

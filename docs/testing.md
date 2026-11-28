@@ -18,13 +18,16 @@ like a user would:
 
 1. Create a project and an app (`nginx:1.28-alpine`).
 2. Deploy, wait for `READY`, and request the app through Traefik on `127.0.0.1:8080`.
-3. Read the app's logs through the API and find the access-log line of that request.
+3. Check live runtime status (1 of 1 pods ready), then read the app's logs through the
+   API and find the access-log line of that request.
 4. Deploy a missing image, expect `FAILED` / `IMAGE_PULL_FAILED`, and check the running
    version still serves.
 5. Redeploy `nginx:1.29-alpine` and check the new version serves.
-6. Try to delete the project while it still has the app (expect 409).
-7. Delete the app: its record, Service, and Ingress are gone and Traefik returns 404.
-8. Delete the project: its record is gone and its namespace is terminating.
+6. Check the app's audit trail: three deploys by the user, their outcomes by the worker.
+7. Try to delete the project while it still has the app (expect 409).
+8. Delete the app: its record, Service, and Ingress are gone, the project's events show
+   the deletion, and Traefik returns 404.
+9. Delete the project: its record is gone and its namespace is terminating.
 
 Each run uses a random app name (`e2e-xxxxxx`) and removes everything through the API in
 its last steps. As a fallback (e.g. when a step fails), it also deletes its own namespace,

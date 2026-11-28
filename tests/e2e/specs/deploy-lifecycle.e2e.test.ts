@@ -76,6 +76,12 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     expect((await platform.api.getApplication(app.id)).status).toBe("RUNNING");
   });
 
+  it("reports live runtime status from the cluster", async () => {
+    const runtime = await platform.api.getRuntime(app.id);
+    expect(runtime).toMatchObject({ desiredReplicas: 1, readyReplicas: 1 });
+    expect(runtime.pods[0]).toMatchObject({ ready: true, reason: null });
+  });
+
   it("returns the app's logs, including the request just made", async () => {
     // Our own GET through Traefik shows up in nginx's access log.
     const logs = await pollUntil(
@@ -108,6 +114,25 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     expect(res.headers.server).toMatch(/^nginx\/1\.29/);
   });
 
+  it("records the app's history in the audit trail", async () => {
+    const { items } = await platform.api.getApplicationEvents(app.id);
+    // Newest first: three deploys (user) and their outcomes (worker), then creation.
+    expect(items.map((e) => e.action)).toEqual([
+      "deployment.ready",
+      "deployment.queued",
+      "deployment.failed",
+      "deployment.queued",
+      "deployment.ready",
+      "deployment.queued",
+      "application.created",
+    ]);
+    expect(items.find((e) => e.action === "deployment.queued")?.actor?.email).toBe("e2e@localhost");
+    expect(items.find((e) => e.action === "deployment.failed")).toMatchObject({
+      actor: null,
+      metadata: { errorCode: "IMAGE_PULL_FAILED" },
+    });
+  });
+
   it("refuses to delete a project that still has apps", async () => {
     const status = await platform.api.status(
       "DELETE",
@@ -125,6 +150,11 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
       { timeoutMs: 30_000, intervalMs: 500, waitingFor: "the app record to be deleted" },
     );
     expect(await remainingRoutes(project!.namespace)).toEqual([]);
+    const { items } = await platform.api.getProjectEvents(project!.id);
+    expect(items.slice(0, 2).map((e) => e.action)).toEqual([
+      "application.deleted",
+      "application.deletion_requested",
+    ]);
     // Traefik answers 404 once no Ingress matches the hostname.
     await pollUntil(
       () => getViaIngress(app.hostname),

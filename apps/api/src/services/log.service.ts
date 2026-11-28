@@ -1,4 +1,4 @@
-import { httpStatusCode, networkErrorCode } from "@minipaas/kubernetes/client";
+import { httpStatusCode } from "@minipaas/kubernetes/client";
 import {
   APP_CONTAINER_NAME,
   MAX_LOG_BYTES,
@@ -6,13 +6,13 @@ import {
   MAX_LOG_PODS,
 } from "../constants/logs.js";
 import { NotFoundError } from "../errors/not-found.error.js";
-import { ServiceUnavailableError } from "../errors/service-unavailable.error.js";
 import type { ApplicationRepository } from "../repositories/application.repository.js";
 import type { ProjectRepository } from "../repositories/project.repository.js";
 import type { LogQuery } from "../schemas/log.schemas.js";
 import type { ClusterReader, PodSummary } from "../types/cluster.types.js";
 import type { AppLogsDto, PodLogsDto } from "../types/dto.types.js";
 import type { CurrentUser } from "../types/user.types.js";
+import { callCluster, clusterUnavailable } from "../utils/cluster-call.js";
 import { toLogLines } from "../utils/log-lines.js";
 
 export interface LogService {
@@ -27,25 +27,8 @@ export interface LogServiceDeps {
   cluster: ClusterReader | undefined;
 }
 
-const unavailable = () =>
-  new ServiceUnavailableError(
-    "CLUSTER_UNAVAILABLE",
-    "Logs are unavailable because the cluster can't be reached. Try again shortly.",
-  );
-
 export function createLogService({ projects, applications, cluster }: LogServiceDeps): LogService {
-  /** Network failures, 5xx, and 429 mean "try later"; anything else is a bug worth a 500. */
-  async function fromCluster<T>(call: () => Promise<T>): Promise<T> {
-    try {
-      return await call();
-    } catch (err) {
-      const status = httpStatusCode(err);
-      if (networkErrorCode(err) || status === 429 || (status !== undefined && status >= 500)) {
-        throw unavailable();
-      }
-      throw err;
-    }
-  }
+  const fromCluster = <T>(call: () => Promise<T>) => callCluster("Logs are", call);
 
   async function podLogs(
     reader: ClusterReader,
@@ -87,7 +70,7 @@ export function createLogService({ projects, applications, cluster }: LogService
       if (!app) throw new NotFoundError("Application");
       const project = await projects.findByIdForOwner(app.projectId, user.id);
       if (!project) throw new NotFoundError("Application");
-      if (!cluster) throw unavailable();
+      if (!cluster) throw clusterUnavailable("Logs are");
 
       const pods = await fromCluster(() => cluster.listAppPods(project.namespaceName, app.id));
       const newestFirst = [...pods]

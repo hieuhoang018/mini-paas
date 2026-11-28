@@ -7,6 +7,7 @@ export function makePod(overrides: Partial<PodSummary> = {}): PodSummary {
     phase: "Running",
     ready: true,
     restartCount: 0,
+    reason: null,
     createdAt: "2026-11-28T10:00:00.000Z",
     ...overrides,
   };

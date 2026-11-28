@@ -59,6 +59,15 @@ describe("deployment repository", () => {
     expect(ready.finishedAt).not.toBeNull();
     expect(ready.application.status).toBe("RUNNING");
     expect(ready.job?.status).toBe("DONE");
+    expect(await prisma.auditEvent.findMany()).toMatchObject([
+      {
+        action: "deployment.ready",
+        actorId: null,
+        applicationId: ready.applicationId,
+        deploymentId: deployment.id,
+        metadata: { image: "nginx:1.28-alpine" },
+      },
+    ]);
   });
 
   it("keeps the first startedAt across retries", async () => {
@@ -87,6 +96,9 @@ describe("deployment repository", () => {
     });
     expect(failed.application.status).toBe("FAILED");
     expect(failed.job).toMatchObject({ status: "FAILED", lastErrorCode: "IMAGE_PULL_FAILED" });
+    expect(await prisma.auditEvent.findMany()).toMatchObject([
+      { action: "deployment.failed", metadata: { errorCode: "IMAGE_PULL_FAILED" } },
+    ]);
   });
 
   it("keeps the app RUNNING when an earlier deployment is still serving", async () => {
@@ -125,5 +137,6 @@ describe("deployment repository", () => {
     const row = await load(deployment.id);
     expect(row.status).toBe("QUEUED");
     expect(row.application.status).toBe("DEPLOYING");
+    expect(await prisma.auditEvent.count()).toBe(0);
   });
 });

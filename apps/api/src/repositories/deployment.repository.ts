@@ -1,7 +1,8 @@
-import type { Deployment, Job, PrismaClient } from "@minipaas/db";
+import { recordAuditEvent, type Deployment, type Job, type PrismaClient } from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
 import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
+import { toPage } from "../utils/to-page.js";
 
 export type DeploymentWithJob = Deployment & { job: Job | null };
 
@@ -49,15 +50,24 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
         }
 
         const { image, ...rest } = config;
-        await tx.application.update({
+        const app = await tx.application.update({
           where: { id: applicationId },
           data: { ...rest, imageReference: image, status: "DEPLOYING" },
         });
 
-        return tx.deployment.create({
+        const deployment = await tx.deployment.create({
           data: { applicationId, requestedById, ...config, job: { create: {} } },
           include: { job: true },
         });
+        await recordAuditEvent(tx, {
+          action: "deployment.queued",
+          actorId: requestedById,
+          projectId: app.projectId,
+          applicationId,
+          deploymentId: deployment.id,
+          metadata: { image },
+        });
+        return deployment;
       }),
 
     async listByApplication(applicationId, { limit, cursor }) {
@@ -67,9 +77,7 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
         take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
-      const items = rows.slice(0, limit);
-      const hasMore = rows.length > limit;
-      return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
+      return toPage(rows, limit);
     },
 
     findByIdForOwner: (id, ownerId) =>

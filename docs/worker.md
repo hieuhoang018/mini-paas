@@ -50,6 +50,13 @@ by MiniPaaS **and** belongs to that project (and app). If not, it refuses and fa
 without retrying. Objects that are already gone count as deleted, so a retried deletion
 just finishes the job. Delete jobs use the same claim, lease, and retry rules as deploys.
 
+## Audit trail
+
+The worker records the outcome of each job as an audit event, in the same transaction as
+the status change: `deployment.ready`, `deployment.failed` (with the error code),
+`application.deleted`, `project.deleted`, and `*.deletion_failed`. These events have no
+user (`actor: null`). See [api.md](api.md#audit-events).
+
 ## Failures and retries
 
 | Code                     | Meaning                                                          | Retried |

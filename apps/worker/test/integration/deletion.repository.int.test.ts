@@ -43,6 +43,14 @@ describe("deletion repository", () => {
     expect(await prisma.job.findUniqueOrThrow({ where: { id: claimed.id } })).toMatchObject({
       status: "DONE",
     });
+    expect(await prisma.auditEvent.findMany()).toMatchObject([
+      {
+        action: "application.deleted",
+        actorId: null,
+        applicationId: app.id,
+        metadata: { slug: app.slug },
+      },
+    ]);
   });
 
   it("removes an empty project", async () => {
@@ -59,6 +67,9 @@ describe("deletion repository", () => {
 
     await deletions.finishProjectDeletion(projectJob);
     expect(await prisma.project.findUnique({ where: { id: project.id } })).toBeNull();
+    expect(
+      await prisma.auditEvent.findFirst({ where: { action: "project.deleted" } }),
+    ).toMatchObject({ projectId: project.id, metadata: { slug: project.slug } });
   });
 
   it("records a failure and leaves the app DELETING", async () => {
@@ -72,6 +83,9 @@ describe("deletion repository", () => {
     expect((await prisma.application.findUniqueOrThrow({ where: { id: app.id } })).status).toBe(
       "DELETING",
     );
+    expect(await prisma.auditEvent.findMany()).toMatchObject([
+      { action: "application.deletion_failed", metadata: { errorCode: "K8S_UNAVAILABLE" } },
+    ]);
   });
 
   it("writes nothing when the lease was taken over", async () => {

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@minipaas/db";
+import { recordAuditEvent, type PrismaClient } from "@minipaas/db";
 import type { DeploymentContext } from "../types/deployment.types.js";
 import type { DeploymentFailure } from "../types/failure.types.js";
 import type { DeployJob } from "../types/job.types.js";
@@ -75,9 +75,16 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
             finishedAt: new Date(),
           },
         });
-        await tx.application.update({
+        const app = await tx.application.update({
           where: { id: deployment.applicationId },
           data: { status: "RUNNING" },
+        });
+        await recordAuditEvent(tx, {
+          action: "deployment.ready",
+          projectId: app.projectId,
+          applicationId: app.id,
+          deploymentId: deployment.id,
+          metadata: { image: deployment.image },
         });
       }),
 
@@ -100,9 +107,16 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
         const previousReady = await tx.deployment.count({
           where: { applicationId: deployment.applicationId, status: "READY" },
         });
-        await tx.application.update({
+        const app = await tx.application.update({
           where: { id: deployment.applicationId },
           data: { status: previousReady > 0 ? "RUNNING" : "FAILED" },
+        });
+        await recordAuditEvent(tx, {
+          action: "deployment.failed",
+          projectId: app.projectId,
+          applicationId: app.id,
+          deploymentId: deployment.id,
+          metadata: { image: deployment.image, errorCode: failure.code },
         });
       }),
   };

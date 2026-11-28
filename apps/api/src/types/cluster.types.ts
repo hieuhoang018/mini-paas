@@ -6,6 +6,8 @@ export interface PodSummary {
   phase: string;
   ready: boolean;
   restartCount: number;
+  /** Why it isn't healthy (waiting reason, or last termination reason), e.g. CrashLoopBackOff. */
+  reason: string | null;
   createdAt: string | null;
 }
 

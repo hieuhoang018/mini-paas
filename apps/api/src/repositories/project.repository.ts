@@ -1,4 +1,9 @@
-import { uniqueViolationConstraint, type PrismaClient, type Project } from "@minipaas/db";
+import {
+  recordAuditEvent,
+  uniqueViolationConstraint,
+  type PrismaClient,
+  type Project,
+} from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
 import type { NewProject } from "../types/project.types.js";
 
@@ -13,7 +18,16 @@ export function createProjectRepository(prisma: PrismaClient): ProjectRepository
   return {
     async create(data) {
       try {
-        return await prisma.project.create({ data });
+        return await prisma.$transaction(async (tx) => {
+          const project = await tx.project.create({ data });
+          await recordAuditEvent(tx, {
+            action: "project.created",
+            actorId: data.ownerId,
+            projectId: project.id,
+            metadata: { name: project.name, slug: project.slug },
+          });
+          return project;
+        });
       } catch (err) {
         if (uniqueViolationConstraint(err) === "projects_owner_id_slug_key") {
           throw new ConflictError(

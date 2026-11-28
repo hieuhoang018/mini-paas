@@ -19,6 +19,18 @@ export interface LogsView {
   pods: Array<{ pod: string; ready: boolean; lines: string[]; truncated: boolean }>;
 }
 
+export interface RuntimeView {
+  desiredReplicas: number;
+  readyReplicas: number;
+  pods: Array<{ name: string; ready: boolean; reason: string | null }>;
+}
+
+export interface EventView {
+  action: string;
+  actor: { email: string } | null;
+  metadata: Record<string, unknown>;
+}
+
 export interface ProjectView {
   id: string;
   slug: string;
@@ -61,6 +73,12 @@ export function createApiClient(baseUrl = apiBaseUrl()) {
       call<{ status: string }>("DELETE", `/api/v1/applications/${id}?confirm=${confirm}`),
     deleteProject: (id: string, confirm: string) =>
       call<{ status: string }>("DELETE", `/api/v1/projects/${id}?confirm=${confirm}`),
+    getRuntime: (applicationId: string) =>
+      call<RuntimeView>("GET", `/api/v1/applications/${applicationId}/runtime`),
+    getApplicationEvents: (applicationId: string) =>
+      call<{ items: EventView[] }>("GET", `/api/v1/applications/${applicationId}/events?limit=100`),
+    getProjectEvents: (projectId: string) =>
+      call<{ items: EventView[] }>("GET", `/api/v1/projects/${projectId}/events?limit=100`),
     getLogs: (applicationId: string, tail = 50) =>
       call<LogsView>("GET", `/api/v1/applications/${applicationId}/logs?tail=${tail}`),
   };

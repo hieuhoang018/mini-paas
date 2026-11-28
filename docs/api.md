@@ -16,7 +16,7 @@ curl http://127.0.0.1:3001/api/v1/me
 
 Settings come from the root `.env` (see `.env.example`): `API_HOST`, `API_PORT`,
 `APP_DOMAIN`, `APP_PUBLIC_PORT`, `DEV_ADMIN_EMAIL`, and `KUBE_CONTEXT` (read-only cluster
-access for logs; without it the API still starts and logs return 503).
+access for logs and runtime status; without it the API still starts and those return 503).
 
 ## Errors
 
@@ -42,7 +42,7 @@ Every error has the same shape:
 | 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS`        | Conflicts                                        |
 | 409    | `APPLICATION_DELETING`, `PROJECT_DELETING`, `PROJECT_NOT_EMPTY` | Conflicts with a deletion                        |
 | 500    | `INTERNAL_ERROR`                                                | Unexpected; details are logged, never returned   |
-| 503    | `CLUSTER_UNAVAILABLE`                                           | Logs requested but the cluster can't be reached  |
+| 503    | `CLUSTER_UNAVAILABLE`                                           | Logs or runtime requested, cluster unreachable   |
 
 ## Health
 
@@ -68,6 +68,9 @@ Every error has the same shape:
 | GET    | `/api/v1/applications/:applicationId/deployments`    | 200     |
 | GET    | `/api/v1/deployments/:deploymentId`                  | 200     |
 | GET    | `/api/v1/applications/:applicationId/logs`           | 200     |
+| GET    | `/api/v1/applications/:applicationId/runtime`        | 200     |
+| GET    | `/api/v1/applications/:applicationId/events`         | 200     |
+| GET    | `/api/v1/projects/:projectId/events`                 | 200     |
 
 Lists return `{ "items": [...] }`. Deployment history is paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
@@ -156,6 +159,77 @@ Limits: at most 3 pods, 256 KiB per pod, and lines longer than 4096 characters a
 stripped. `pods` is empty when the app isn't running, and `lines` is empty when a
 container has nothing to show yet (or there is no previous container). Logs are not
 redacted: don't print secrets from your app.
+
+### Runtime status
+
+```bash
+curl localhost:3001/api/v1/applications/$APP_ID/runtime
+```
+
+What is running right now, read live from the cluster (the app's `status` field is the
+platform's record; this is the observed state):
+
+```json
+{
+  "applicationId": "...",
+  "desiredReplicas": 1,
+  "readyReplicas": 0,
+  "pods": [
+    {
+      "name": "app-01a21d882f4a-6d5f4f5bb5-bs5kq",
+      "deploymentId": "...",
+      "phase": "Running",
+      "ready": false,
+      "restartCount": 4,
+      "reason": "CrashLoopBackOff",
+      "createdAt": "2026-11-28T10:00:00.000Z"
+    }
+  ],
+  "observedAt": "2026-11-28T10:05:00.000Z"
+}
+```
+
+`reason` explains an unhealthy pod: a container stuck waiting (`CrashLoopBackOff`,
+`ImagePullBackOff`), how the last container ended (`OOMKilled`, `Error`), or
+`Unschedulable`. It is `null` when the pod is fine. Pods are listed newest first.
+
+### Audit events
+
+```bash
+curl localhost:3001/api/v1/projects/$PROJECT_ID/events
+curl localhost:3001/api/v1/applications/$APP_ID/events
+```
+
+Who did what, newest first, paginated like deployment history:
+
+```json
+{
+  "items": [
+    {
+      "id": "...",
+      "action": "deployment.failed",
+      "actor": null,
+      "projectId": "...",
+      "applicationId": "...",
+      "deploymentId": "...",
+      "metadata": { "image": "ghcr.io/example/missing:1.0", "errorCode": "IMAGE_PULL_FAILED" },
+      "createdAt": "2026-11-28T10:00:00.000Z"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+| Action                                                         | Recorded by            |
+| -------------------------------------------------------------- | ---------------------- |
+| `project.created`, `application.created`, `deployment.queued`  | API (your user)        |
+| `project.deletion_requested`, `application.deletion_requested` | API (your user)        |
+| `deployment.ready`, `deployment.failed`                        | worker (`actor: null`) |
+| `application.deleted`, `project.deleted`, `*.deletion_failed`  | worker (`actor: null`) |
+
+An event is written in the same transaction as the change it records, so a failed request
+leaves no event. Events are kept after their project or app is deleted, but can only be
+read through these endpoints while the project or app still exists.
 
 ### Delete
 

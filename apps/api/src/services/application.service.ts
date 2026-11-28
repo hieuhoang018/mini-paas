@@ -47,18 +47,21 @@ export function createApplicationService(deps: ApplicationServiceDeps): Applicat
     async create(user, projectId, input) {
       await requireProject(user, projectId);
       const slug = resolveAppSlug(input.slug, input.name);
-      return applications.create({
-        projectId,
-        name: input.name,
-        slug,
-        hostname: appHostname(slug, deps.appDomain),
-        image: input.image,
-        containerPort: input.containerPort,
-        cpuMillicores: input.resources?.cpuMillicores ?? DEFAULT_CPU_MILLICORES,
-        memoryMiB: input.resources?.memoryMiB ?? DEFAULT_MEMORY_MIB,
-        replicas: DEFAULT_REPLICAS,
-        healthCheckPath: input.healthCheckPath ?? null,
-      });
+      return applications.create(
+        {
+          projectId,
+          name: input.name,
+          slug,
+          hostname: appHostname(slug, deps.appDomain),
+          image: input.image,
+          containerPort: input.containerPort,
+          cpuMillicores: input.resources?.cpuMillicores ?? DEFAULT_CPU_MILLICORES,
+          memoryMiB: input.resources?.memoryMiB ?? DEFAULT_MEMORY_MIB,
+          replicas: DEFAULT_REPLICAS,
+          healthCheckPath: input.healthCheckPath ?? null,
+        },
+        user.id,
+      );
     },
 
     async list(user, projectId) {

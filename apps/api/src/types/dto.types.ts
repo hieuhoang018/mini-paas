@@ -78,3 +78,34 @@ export interface AppLogsDto {
   /** Newest pod first. Empty when the app has no running pods. */
   pods: PodLogsDto[];
 }
+
+export interface AuditEventDto {
+  id: string;
+  action: string;
+  /** Null when the platform acted (the worker). */
+  actor: { id: string; email: string } | null;
+  projectId: string | null;
+  applicationId: string | null;
+  deploymentId: string | null;
+  metadata: unknown;
+  createdAt: string;
+}
+
+export interface RuntimePodDto {
+  name: string;
+  deploymentId: string | null;
+  phase: string;
+  ready: boolean;
+  restartCount: number;
+  /** Why it isn't healthy, e.g. CrashLoopBackOff, ImagePullBackOff, OOMKilled. */
+  reason: string | null;
+  createdAt: string | null;
+}
+
+export interface AppRuntimeDto {
+  applicationId: string;
+  desiredReplicas: number;
+  readyReplicas: number;
+  pods: RuntimePodDto[];
+  observedAt: string;
+}

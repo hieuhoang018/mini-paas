@@ -1,4 +1,5 @@
 import {
+  recordAuditEvent,
   uniqueViolationConstraint,
   type Application,
   type Deployment,
@@ -10,7 +11,8 @@ import type { NewApplication } from "../types/application.types.js";
 export type ApplicationWithLatest = Application & { latestDeployment: Deployment | null };
 
 export interface ApplicationRepository {
-  create(data: NewApplication): Promise<Application>;
+  /** `actorId`: the user creating it, for the audit trail. */
+  create(data: NewApplication, actorId: string): Promise<Application>;
   listByProject(projectId: string): Promise<ApplicationWithLatest[]>;
   /** Null when the app doesn't exist or its project belongs to someone else. */
   findByIdForOwner(id: string, ownerId: string): Promise<ApplicationWithLatest | null>;
@@ -27,7 +29,7 @@ function flatten(app: Application & { deployments: Deployment[] }): ApplicationW
 
 export function createApplicationRepository(prisma: PrismaClient): ApplicationRepository {
   return {
-    async create({ image, ...data }) {
+    async create({ image, ...data }, actorId) {
       try {
         return await prisma.$transaction(async (tx) => {
           // Shared lock: waits for (and is blocked by) a concurrent project deletion request.
@@ -36,7 +38,15 @@ export function createApplicationRepository(prisma: PrismaClient): ApplicationRe
           if (project?.status === "DELETING") {
             throw new ConflictError("PROJECT_DELETING", "This project is being deleted");
           }
-          return tx.application.create({ data: { ...data, imageReference: image } });
+          const app = await tx.application.create({ data: { ...data, imageReference: image } });
+          await recordAuditEvent(tx, {
+            action: "application.created",
+            actorId,
+            projectId: app.projectId,
+            applicationId: app.id,
+            metadata: { name: app.name, slug: app.slug, image, hostname: app.hostname },
+          });
+          return app;
         });
       } catch (err) {
         const constraint = uniqueViolationConstraint(err);

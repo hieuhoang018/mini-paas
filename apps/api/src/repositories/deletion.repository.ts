@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@minipaas/db";
+import { recordAuditEvent, type PrismaClient } from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
 import { NotFoundError } from "../errors/not-found.error.js";
 
@@ -48,7 +48,10 @@ export function createDeletionRepository(prisma: PrismaClient): DeletionReposito
         }
 
         const project = await tx.project.findUniqueOrThrow({ where: { id: locked.projectId } });
-        await tx.application.update({ where: { id: applicationId }, data: { status: "DELETING" } });
+        const app = await tx.application.update({
+          where: { id: applicationId },
+          data: { status: "DELETING" },
+        });
         const job = await tx.job.create({
           data: {
             kind: "DELETE_APPLICATION",
@@ -57,6 +60,13 @@ export function createDeletionRepository(prisma: PrismaClient): DeletionReposito
             namespace: project.namespaceName,
             requestedById,
           },
+        });
+        await recordAuditEvent(tx, {
+          action: "application.deletion_requested",
+          actorId: requestedById,
+          projectId: project.id,
+          applicationId,
+          metadata: { slug: app.slug },
         });
         return job.id;
       }),
@@ -81,9 +91,18 @@ export function createDeletionRepository(prisma: PrismaClient): DeletionReposito
           );
         }
 
-        await tx.project.update({ where: { id: projectId }, data: { status: "DELETING" } });
+        const project = await tx.project.update({
+          where: { id: projectId },
+          data: { status: "DELETING" },
+        });
         const job = await tx.job.create({
           data: { kind: "DELETE_PROJECT", projectId, namespace: locked.namespace, requestedById },
+        });
+        await recordAuditEvent(tx, {
+          action: "project.deletion_requested",
+          actorId: requestedById,
+          projectId,
+          metadata: { slug: project.slug },
         });
         return job.id;
       }),
