@@ -1,0 +1,117 @@
+.search {
+  position: relative;
+  flex: 1;
+  max-width: 320px;
+  color: var(--text-muted);
+}
+
+.search svg {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}
+
+.search input {
+  padding-left: 30px;
+}
+
+.toggle {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-low);
+}
+
+.toggle [aria-pressed="true"] {
+  background: var(--surface-high);
+  color: var(--text);
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 720px) {
+  .list[data-view="grid"] {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.card {
+  position: relative;
+  height: 100%;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-low);
+  transition:
+    background var(--state-change),
+    border-color var(--state-change);
+}
+
+.card:hover {
+  border-color: var(--outline);
+  background: var(--surface-mid);
+}
+
+.card[data-deleting] {
+  opacity: 0.65;
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardLink {
+  color: var(--text);
+}
+
+/* The whole card is the link target. */
+.cardLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.cardLink:hover {
+  text-decoration: none;
+}
+
+.meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+.apps {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.apps a {
+  color: var(--text);
+}
+
+.apps a:hover {
+  border-color: var(--outline);
+  text-decoration: none;
+}
+
+.foot {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}

@@ -1,0 +1,58 @@
+.region {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 8px 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-mid);
+  animation: enter var(--surface-enter);
+}
+
+.toast[data-tone="ok"] > svg {
+  color: var(--ok);
+}
+
+.toast[data-tone="failed"] {
+  border-color: color-mix(in srgb, var(--failed) 45%, transparent);
+}
+
+.toast[data-tone="failed"] > svg {
+  color: var(--failed);
+}
+
+.toast > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.detail {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 12px;
+}

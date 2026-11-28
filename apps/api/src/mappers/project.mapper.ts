@@ -1,5 +1,5 @@
 import type { Project } from "@minipaas/db";
-import type { ProjectDto } from "../types/dto.types.js";
+import type { ProjectDto } from "@minipaas/contracts";
 
 export function toProjectDto(project: Project): ProjectDto {
   return {

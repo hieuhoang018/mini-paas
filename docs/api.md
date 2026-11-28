@@ -56,6 +56,7 @@ Every error has the same shape:
 | Method | Path                                                 | Success |
 | ------ | ---------------------------------------------------- | ------- |
 | GET    | `/api/v1/me`                                         | 200     |
+| GET    | `/api/v1/cluster`                                    | 200     |
 | POST   | `/api/v1/projects`                                   | 201     |
 | GET    | `/api/v1/projects`                                   | 200     |
 | GET    | `/api/v1/projects/:projectId`                        | 200     |
@@ -74,6 +75,16 @@ Every error has the same shape:
 
 Lists return `{ "items": [...] }`. Deployment history is paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
+
+### Cluster status
+
+```bash
+curl localhost:3001/api/v1/cluster
+# {"status": "reachable", "checkedAt": "2026-11-29T10:00:00.000Z"}
+```
+
+Whether the platform can reach Kubernetes right now: `reachable`, `unreachable` (no answer
+within 3 seconds), or `not_configured` (the API runs without `KUBE_CONTEXT`). Always 200.
 
 ### Create a project
 

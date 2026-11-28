@@ -1,0 +1,72 @@
+.timeline {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-top: 20px;
+}
+
+/* Connector line between markers. */
+.timeline li::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--border);
+}
+
+.timeline li:first-child::before {
+  left: 6px;
+}
+
+.timeline li[data-state="done"]::before {
+  background: var(--ok);
+}
+
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-low);
+}
+
+[data-state="done"] .marker {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+[data-state="current"] .marker {
+  border-color: var(--progress);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+[data-state="failed"] .marker {
+  border-color: var(--failed);
+  background: var(--failed);
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-state="todo"] .label {
+  color: var(--text-muted);
+}
+
+[data-state="failed"] .label {
+  color: var(--failed);
+}

@@ -1,0 +1,45 @@
+.pods {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pods li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-mid);
+  font-size: 13px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+
+.state[data-tone="ok"] {
+  color: var(--ok);
+}
+
+.state[data-tone="failed"] {
+  color: var(--failed);
+}
+
+.state[data-tone="progress"] {
+  color: var(--progress);
+}

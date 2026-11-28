@@ -35,6 +35,9 @@ open http://hello.localhost:8080
 pnpm test:e2e         # deploy through the real API + worker and check it serves
 ```
 
+To use the dashboard, run the API, worker, and web app as described in
+[docs/web.md](docs/web.md), then open http://127.0.0.1:3000.
+
 Running the platform yourself is covered in [docs/api.md](docs/api.md) and
 [docs/worker.md](docs/worker.md); test layers in [docs/testing.md](docs/testing.md).
 
@@ -60,6 +63,8 @@ kubectl --context k3d-minipaas -n minipaas-demo logs deploy/hello
 ```text
 apps/api/                     Fastify platform API (see docs/api.md)
 apps/worker/                  Deploys queued apps to the cluster (see docs/worker.md)
+apps/web/                     Next.js dashboard (see docs/web.md)
+packages/contracts/           API response types shared by the API and dashboard
 packages/db/                  Prisma schema, migrations, and database client
 packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
 tests/e2e/                    End-to-end test against the local cluster

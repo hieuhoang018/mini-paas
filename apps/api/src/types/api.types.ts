@@ -1,6 +1,7 @@
 import type { ResolveUser } from "../plugins/current-user.plugin.js";
 import type { ApplicationService } from "../services/application.service.js";
 import type { AuditService } from "../services/audit.service.js";
+import type { ClusterService } from "../services/cluster.service.js";
 import type { DeploymentService } from "../services/deployment.service.js";
 import type { LogService } from "../services/log.service.js";
 import type { ProjectService } from "../services/project.service.js";
@@ -13,6 +14,7 @@ export interface ApiServices {
   logs: LogService;
   runtime: RuntimeService;
   audit: AuditService;
+  cluster: ClusterService;
 }
 
 export interface ApiV1Options {

@@ -1,5 +1,5 @@
 import type { Deployment } from "@minipaas/db";
-import type { DeploymentDto, QueuedDeploymentDto } from "../types/dto.types.js";
+import type { DeploymentDto, QueuedDeploymentDto } from "@minipaas/contracts";
 
 export function toDeploymentDto(deployment: Deployment): DeploymentDto {
   return {
@@ -21,6 +21,7 @@ export function toDeploymentDto(deployment: Deployment): DeploymentDto {
   };
 }
 
+/** A just-queued deployment is always QUEUED (the API never returns another state here). */
 export function toQueuedDeploymentDto(deployment: Deployment): QueuedDeploymentDto {
-  return { deploymentId: deployment.id, status: deployment.status };
+  return { deploymentId: deployment.id, status: "QUEUED" };
 }

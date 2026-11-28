@@ -1,0 +1,55 @@
+.terminal {
+  max-height: 520px;
+  min-height: 160px;
+  overflow: auto;
+  padding: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--canvas-lowest);
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 16px 0 0;
+}
+
+.lines li:hover {
+  background: var(--surface-low);
+}
+
+.num {
+  color: var(--outline);
+  text-align: right;
+  user-select: none;
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--progress) 35%, transparent);
+  color: inherit;
+}
+
+.empty {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  text-align: center;
+}

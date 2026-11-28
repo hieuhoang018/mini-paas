@@ -1,0 +1,43 @@
+.panel {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--failed) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--failed-bg) 35%, transparent);
+}
+
+.panel > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--failed);
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.code {
+  margin-left: 6px;
+  color: var(--failed);
+  font-size: 12px;
+}
+
+.message {
+  margin: 0;
+  color: var(--failed-text);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.hint strong {
+  color: var(--text);
+  font-weight: 500;
+}

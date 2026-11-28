@@ -10,7 +10,7 @@ import type { ApplicationRepository } from "../repositories/application.reposito
 import type { ProjectRepository } from "../repositories/project.repository.js";
 import type { LogQuery } from "../schemas/log.schemas.js";
 import type { ClusterReader, PodSummary } from "../types/cluster.types.js";
-import type { AppLogsDto, PodLogsDto } from "../types/dto.types.js";
+import type { AppLogsDto, PodLogsDto } from "@minipaas/contracts";
 import type { CurrentUser } from "../types/user.types.js";
 import { callCluster, clusterUnavailable } from "../utils/cluster-call.js";
 import { toLogLines } from "../utils/log-lines.js";

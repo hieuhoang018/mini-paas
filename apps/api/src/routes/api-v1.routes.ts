@@ -3,6 +3,7 @@ import { registerCurrentUser } from "../plugins/current-user.plugin.js";
 import type { ApiV1Options } from "../types/api.types.js";
 import { applicationRoutes } from "./application.routes.js";
 import { auditRoutes } from "./audit.routes.js";
+import { clusterRoutes } from "./cluster.routes.js";
 import { deploymentRoutes } from "./deployment.routes.js";
 import { logRoutes } from "./log.routes.js";
 import { meRoutes } from "./me.routes.js";
@@ -22,4 +23,5 @@ export const apiV1Routes: FastifyPluginAsync<ApiV1Options> = async (
   await app.register(logRoutes, { logs: services.logs });
   await app.register(runtimeRoutes, { runtime: services.runtime });
   await app.register(auditRoutes, { audit: services.audit });
+  await app.register(clusterRoutes, { cluster: services.cluster });
 };

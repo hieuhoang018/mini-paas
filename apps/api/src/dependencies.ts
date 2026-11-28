@@ -6,6 +6,7 @@ import { createDeploymentRepository } from "./repositories/deployment.repository
 import { createProjectRepository } from "./repositories/project.repository.js";
 import { createApplicationService } from "./services/application.service.js";
 import { createAuditService } from "./services/audit.service.js";
+import { createClusterService } from "./services/cluster.service.js";
 import { createDeploymentService } from "./services/deployment.service.js";
 import { createLogService } from "./services/log.service.js";
 import { createProjectService } from "./services/project.service.js";
@@ -35,5 +36,6 @@ export function createServices(
     logs: createLogService({ projects, applications, cluster }),
     runtime: createRuntimeService({ projects, applications, cluster }),
     audit: createAuditService({ audit: createAuditRepository(prisma), projects, applications }),
+    cluster: createClusterService({ cluster }),
   };
 }

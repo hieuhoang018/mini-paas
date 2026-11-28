@@ -1,5 +1,5 @@
 import type { AuditEventWithActor } from "../repositories/audit.repository.js";
-import type { AuditEventDto } from "../types/dto.types.js";
+import type { AuditEventDto } from "@minipaas/contracts";
 
 export function toAuditEventDto(event: AuditEventWithActor): AuditEventDto {
   return {

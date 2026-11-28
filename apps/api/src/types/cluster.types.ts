@@ -24,6 +24,8 @@ export interface PodLogOptions {
  * namespace taken from the DB; it never writes. The worker owns all changes.
  */
 export interface ClusterReader {
+  /** Resolves when the Kubernetes API answers (a cheap version request); rejects otherwise. */
+  ping(): Promise<void>;
   listAppPods(namespace: string, applicationId: string): Promise<PodSummary[]>;
   /** Raw log text. Null when the container has no logs to give (not started, no previous). */
   readPodLogs(namespace: string, pod: string, options: PodLogOptions): Promise<string | null>;

@@ -22,3 +22,7 @@ kubeconfig*
 .DS_Store
 .idea
 .vscode
+
+# Next.js build output and generated types
+.next
+next-env.d.ts

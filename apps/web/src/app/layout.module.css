@@ -1,0 +1,10 @@
+.main {
+  min-height: 100%;
+  margin-left: var(--sidebar-width);
+}
+
+@media (max-width: 1023px) {
+  .main {
+    margin-left: 0;
+  }
+}

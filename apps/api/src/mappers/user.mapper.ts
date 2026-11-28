@@ -1,4 +1,4 @@
-import type { UserDto } from "../types/dto.types.js";
+import type { UserDto } from "@minipaas/contracts";
 import type { CurrentUser } from "../types/user.types.js";
 
 export function toUserDto(user: CurrentUser): UserDto {

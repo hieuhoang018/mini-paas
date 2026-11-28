@@ -2,7 +2,7 @@ import { NotFoundError } from "../errors/not-found.error.js";
 import type { ApplicationRepository } from "../repositories/application.repository.js";
 import type { ProjectRepository } from "../repositories/project.repository.js";
 import type { ClusterReader } from "../types/cluster.types.js";
-import type { AppRuntimeDto } from "../types/dto.types.js";
+import type { AppRuntimeDto } from "@minipaas/contracts";
 import type { CurrentUser } from "../types/user.types.js";
 import { callCluster, clusterUnavailable } from "../utils/cluster-call.js";
 

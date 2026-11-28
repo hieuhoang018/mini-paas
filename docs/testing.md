@@ -1,10 +1,10 @@
 # Testing
 
-| Layer       | Command                 | Needs                           | What it covers                                                      |
-| ----------- | ----------------------- | ------------------------------- | ------------------------------------------------------------------- |
-| Unit        | `pnpm test`             | nothing                         | Validation, manifest builders, services (with fakes), rollout logic |
-| Integration | `pnpm test:integration` | `pnpm db:up`                    | Prisma schema, API routes, worker job claiming against a real DB    |
-| End-to-end  | `pnpm test:e2e`         | `pnpm db:up`, `pnpm cluster:up` | The whole platform on the local cluster                             |
+| Layer       | Command                 | Needs                           | What it covers                                                                                    |
+| ----------- | ----------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Unit        | `pnpm test`             | nothing                         | Validation, manifest builders, services (with fakes), rollout logic, dashboard components (jsdom) |
+| Integration | `pnpm test:integration` | `pnpm db:up`                    | Prisma schema, API routes, worker job claiming against a real DB                                  |
+| End-to-end  | `pnpm test:e2e`         | `pnpm db:up`, `pnpm cluster:up` | The whole platform on the local cluster                                                           |
 
 `pnpm check` runs formatting, lint, typecheck, and unit tests. Integration and end-to-end
 tests use the separate `minipaas_test` database and empty it first, so they never touch

@@ -1,5 +1,5 @@
 import type { ApplicationWithLatest } from "../repositories/application.repository.js";
-import type { ApplicationDto } from "../types/dto.types.js";
+import type { ApplicationDto } from "@minipaas/contracts";
 import { toDeploymentDto } from "./deployment.mapper.js";
 
 export function toApplicationDto(app: ApplicationWithLatest, url: string): ApplicationDto {

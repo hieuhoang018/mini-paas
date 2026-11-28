@@ -1,4 +1,11 @@
-/** Response shapes of the public API. Dates are ISO strings. */
+/**
+ * Response shapes of the public API (`/api/v1`), shared by the API and the dashboard.
+ * Types only. Dates are ISO strings.
+ */
+
+export type ProjectStatus = "ACTIVE" | "DELETING";
+export type ApplicationStatus = "NOT_DEPLOYED" | "DEPLOYING" | "RUNNING" | "FAILED" | "DELETING";
+export type DeploymentStatus = "QUEUED" | "APPLYING" | "READY" | "FAILED" | "CANCELLED";
 
 export interface UserDto {
   id: string;
@@ -11,7 +18,7 @@ export interface ProjectDto {
   name: string;
   slug: string;
   namespace: string;
-  status: string;
+  status: ProjectStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -24,7 +31,7 @@ export interface ResourcesDto {
 export interface DeploymentDto {
   id: string;
   applicationId: string;
-  status: string;
+  status: DeploymentStatus;
   image: string;
   containerPort: number;
   resources: ResourcesDto;
@@ -49,7 +56,7 @@ export interface ApplicationDto {
   healthCheckPath: string | null;
   hostname: string;
   url: string;
-  status: string;
+  status: ApplicationStatus;
   latestDeployment: DeploymentDto | null;
   createdAt: string;
   updatedAt: string;
@@ -57,7 +64,12 @@ export interface ApplicationDto {
 
 export interface QueuedDeploymentDto {
   deploymentId: string;
-  status: string;
+  status: "QUEUED";
+}
+
+/** Response of the DELETE endpoints (202). */
+export interface DeletionAcceptedDto {
+  status: "DELETING";
 }
 
 export interface PodLogsDto {
@@ -108,4 +120,35 @@ export interface AppRuntimeDto {
   readyReplicas: number;
   pods: RuntimePodDto[];
   observedAt: string;
+}
+
+/** `GET /api/v1/cluster`: whether the platform can reach Kubernetes right now. */
+export interface ClusterStatusDto {
+  /** `not_configured`: the API runs without cluster access (no KUBE_CONTEXT). */
+  status: "reachable" | "unreachable" | "not_configured";
+  checkedAt: string;
+}
+
+export interface ListDto<T> {
+  items: T[];
+}
+
+export interface PageDto<T> {
+  items: T[];
+  /** Pass as `?cursor=` for the next page; null on the last page. */
+  nextCursor: string | null;
+}
+
+export interface ValidationIssueDto {
+  path: string;
+  message: string;
+}
+
+/** Every error response: a stable `code`, a message safe to show, optional details. */
+export interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details?: { issues?: ValidationIssueDto[] } & Record<string, unknown>;
+  };
 }

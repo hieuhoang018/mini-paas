@@ -18,12 +18,17 @@ export class FakeClusterReader implements ClusterReader {
   readonly listCalls: Array<{ namespace: string; applicationId: string }> = [];
   readonly logCalls: Array<{ namespace: string; pod: string; options: PodLogOptions }> = [];
   listError: unknown;
+  pingError: unknown;
   logErrors = new Map<string, unknown>();
 
   constructor(
     public pods: PodSummary[] = [],
     public logs = new Map<string, string | null>(),
   ) {}
+
+  async ping(): Promise<void> {
+    if (this.pingError) throw this.pingError;
+  }
 
   async listAppPods(namespace: string, applicationId: string): Promise<PodSummary[]> {
     this.listCalls.push({ namespace, applicationId });

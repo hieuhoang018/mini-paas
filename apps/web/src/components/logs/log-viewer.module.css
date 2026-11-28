@@ -1,0 +1,23 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.search {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+  color: var(--text-muted);
+}
+
+.search svg {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}
+
+.search input {
+  padding-left: 30px;
+}

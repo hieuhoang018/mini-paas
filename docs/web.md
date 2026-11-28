@@ -1,0 +1,82 @@
+# Dashboard (apps/web)
+
+A Next.js dashboard for the platform: create projects and apps, deploy, and see what is
+running, what happened, and what the app is printing.
+
+## Running locally
+
+The dashboard needs the API (and the worker, for deploys to actually happen):
+
+```bash
+pnpm build:packages
+pnpm --filter @minipaas/api dev      # http://127.0.0.1:3001
+pnpm --filter @minipaas/worker dev   # needs the cluster (pnpm cluster:up)
+pnpm --filter @minipaas/web dev      # http://127.0.0.1:3000
+```
+
+It listens on `127.0.0.1` only. `API_URL` (default `http://127.0.0.1:3001`) is where it
+finds the API; set it in the environment if your API runs elsewhere.
+
+## Pages
+
+| Page                              | Shows                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `/`                               | Projects as a grid or list with app status summaries, a filter, and "Create project"                                   |
+| `/projects/:id`                   | The project's apps, its recent activity, and "Create application"                                                      |
+| `/projects/:id/settings`          | Name, slug, namespace, and delete (only once the project has no apps)                                                  |
+| `/projects/:id/apps/new`          | Four-step wizard: source (public image; GitHub comes later), image, settings, review, and optionally deploy right away |
+| `/apps/:id`                       | Live health (pods, restarts, reasons), latest deployment, source, and recent activity                                  |
+| `/apps/:id/deploys`               | Deploy history with status filter, search, older pages, and "Roll back to this"                                        |
+| `/apps/:id/deploys/:deploymentId` | Timeline, settings used, the failure code with a hint and "Retry", and this deployment's container logs                |
+| `/apps/:id/logs`                  | Recent output per pod: line count, previous container, search, follow or pause, copy, download                         |
+| `/apps/:id/settings`              | Image, port, health check, CPU and memory ("Save and deploy"), the generated URL, and delete                           |
+
+The sidebar lists your projects and the current project's apps with status dots, shows
+whether the cluster is reachable (`GET /api/v1/cluster`, every 15s), and has the theme
+toggle (dark by default, light, remembered per browser).
+
+Pages refresh by themselves while a deploy or deletion is in progress. Live health
+refreshes every 4s and followed logs every 3s; polling pauses while the tab is hidden.
+
+Settings only change through a deploy, as in the API: "Save and deploy", "Retry", and
+"Roll back" all start a new deployment with the chosen settings. Deleting asks you to type
+the slug.
+
+Not in the dashboard yet, because the platform doesn't support them: environment variables
+and secrets, custom domains, GitHub sources, usage metrics, renaming, quotas, users, and
+login.
+
+## How it talks to the API
+
+- Pages are server components that call the API directly, so they render with data.
+- Forms and live panels run in the browser and call `/api/v1/...` on the dashboard's own
+  origin; Next.js proxies that path to the API (`next.config.ts`). The browser never needs
+  the API's address, and no API or Kubernetes credentials reach it.
+- Response types come from `@minipaas/contracts`, the same package the API's mappers use,
+  so a changed response shape fails the dashboard's typecheck.
+- Errors are shown with the API's own `message` (which never contains internals) or with
+  the dashboard's wording if the API can't be reached. Validation errors appear next to the
+  field they belong to.
+
+There is no login yet: like the API, the dashboard acts as the local admin.
+
+## Design
+
+The look follows the "MiniPaaS Obsidian" design system: tonal dark surfaces with 1px
+borders, one indigo accent, status colours used only for operational state and always
+paired with a word, Geist for the interface, and JetBrains Mono for ids, images, URLs, and
+logs. Tokens and shared classes are in `src/app/globals.css`; component-specific styles are
+CSS modules next to each component.
+
+## Layout
+
+```text
+apps/web/src/
+  app/              routes only: a page.tsx per route, layouts, not-found, error, loading
+  components/       shell/ (sidebar, top bar, theme), ui/ (shared pieces), and one folder per
+                    feature: projects, applications, deployments, logs, activity
+  lib/api/          typed API calls, one file per resource; http.ts and api-error.ts
+  lib/format/       pure display helpers (time, status, ids, resources, audit, failure hints)
+  hooks/            use-polling.ts
+apps/web/test/      mirrors src/ (Vitest, jsdom, Testing Library, user-event)
+```
