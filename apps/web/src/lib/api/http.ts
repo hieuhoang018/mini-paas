@@ -1,12 +1,12 @@
 import { ApiError, apiErrorFromBody, apiUnreachable } from "./api-error";
+import { apiUrl } from "./api-url";
 
 /**
  * Server components call the API directly; the browser calls the same-origin /api proxy
- * (see next.config.ts), so it never needs the API's address or any credentials.
+ * (src/app/api/[...path]/route.ts), so it never needs the API's address or any credentials.
  */
 function baseUrl(): string {
-  if (typeof window !== "undefined") return "";
-  return process.env.API_URL ?? "http://127.0.0.1:3001";
+  return typeof window !== "undefined" ? "" : apiUrl();
 }
 
 export interface RequestOptions {
@@ -53,7 +53,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
   }
   if (!res.ok) {
-    // The Next proxy answers 500 with a non-JSON body when the API is down.
+    // A non-JSON 5xx means something between us and the API failed, not the API itself.
     if (res.status >= 500 && typeof parsed !== "object") throw apiUnreachable();
     throw apiErrorFromBody(res.status, parsed);
   }

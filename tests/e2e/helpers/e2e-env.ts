@@ -5,6 +5,8 @@ export const E2E = {
   repoRoot: fileURLToPath(new URL("../../../", import.meta.url)),
   /** Not 3001, so a dev API can keep running alongside. */
   apiPort: Number(process.env.E2E_API_PORT ?? 3101),
+  /** Not 3000, so a dev dashboard can keep running alongside. */
+  webPort: Number(process.env.E2E_WEB_PORT ?? 3102),
   kubeContext: process.env.KUBE_CONTEXT || "k3d-minipaas",
   /** Where Traefik is published on the host (k3d maps 8080 -> 80). */
   ingressHost: "127.0.0.1",
@@ -13,3 +15,4 @@ export const E2E = {
 } as const;
 
 export const apiBaseUrl = () => `http://127.0.0.1:${E2E.apiPort}`;
+export const webBaseUrl = () => `http://127.0.0.1:${E2E.webPort}`;

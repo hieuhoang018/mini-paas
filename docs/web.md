@@ -15,7 +15,8 @@ pnpm --filter @minipaas/web dev      # http://127.0.0.1:3000
 ```
 
 It listens on `127.0.0.1` only. `API_URL` (default `http://127.0.0.1:3001`) is where it
-finds the API; set it in the environment if your API runs elsewhere.
+finds the API; set it in the environment if your API runs elsewhere. It's read when the
+server runs, so a built dashboard can point at any API without rebuilding.
 
 ## Pages
 
@@ -50,8 +51,10 @@ login.
 
 - Pages are server components that call the API directly, so they render with data.
 - Forms and live panels run in the browser and call `/api/v1/...` on the dashboard's own
-  origin; Next.js proxies that path to the API (`next.config.ts`). The browser never needs
-  the API's address, and no API or Kubernetes credentials reach it.
+  origin; a route handler (`src/app/api/[...path]/route.ts`) forwards those calls to the
+  API, passing only the method, path, query, body, and content headers (no cookies). The
+  browser never needs the API's address, and no API or Kubernetes credentials reach it. If
+  the API is down, the proxy answers `502` with `API_UNREACHABLE`.
 - Response types come from `@minipaas/contracts`, the same package the API's mappers use,
   so a changed response shape fails the dashboard's typecheck.
 - Errors are shown with the API's own `message` (which never contains internals) or with
@@ -72,10 +75,11 @@ CSS modules next to each component.
 
 ```text
 apps/web/src/
-  app/              routes only: a page.tsx per route, layouts, not-found, error, loading
+  app/              routes only: a page.tsx per route, layouts, not-found, error, and the
+                    api/ proxy route
   components/       shell/ (sidebar, top bar, theme), ui/ (shared pieces), and one folder per
                     feature: projects, applications, deployments, logs, activity
-  lib/api/          typed API calls, one file per resource; http.ts and api-error.ts
+  lib/api/          typed API calls, one file per resource; http.ts, api-error.ts, proxy.ts
   lib/format/       pure display helpers (time, status, ids, resources, audit, failure hints)
   hooks/            use-polling.ts
 apps/web/test/      mirrors src/ (Vitest, jsdom, Testing Library, user-event)

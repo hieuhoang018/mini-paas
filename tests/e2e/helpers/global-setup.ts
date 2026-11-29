@@ -5,7 +5,12 @@ import { migrateTestDatabase } from "@minipaas/db/testing";
 import { coreApi } from "./cluster.js";
 import { E2E } from "./e2e-env.js";
 
-const ENTRY_POINTS = ["apps/api/dist/server.js", "apps/worker/dist/main.js"];
+const ENTRY_POINTS = [
+  "apps/api/dist/server.js",
+  "apps/worker/dist/main.js",
+  // `next build` output, served by the dashboard spec.
+  "apps/web/.next/BUILD_ID",
+];
 
 /** Fails fast with a clear message when a prerequisite is missing, instead of timing out later. */
 export default async function setup(): Promise<void> {

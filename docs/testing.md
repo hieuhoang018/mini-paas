@@ -29,13 +29,25 @@ like a user would:
    the deletion, and Traefik returns 404.
 9. Delete the project: its record is gone and its namespace is terminating.
 
+A second spec checks the built dashboard. It starts `next start` (port 3102) against the
+same API and worker, deploys an app, and then checks that:
+
+- the projects, project, app, deploy history, and deployment pages show that app's real
+  data (status, URL, image, deployment id, activity);
+- the page's scripts and styles are served;
+- the browser's `/api` path reaches the API through the dashboard (cluster status, live
+  runtime, logs), and API errors come through unchanged;
+- an unknown app answers 404 with the not-found page.
+
+Clicking through the UI isn't part of it: the component tests in `apps/web` cover that.
+
 Each run uses a random app name (`e2e-xxxxxx`) and removes everything through the API in
 its last steps. As a fallback (e.g. when a step fails), it also deletes its own namespace,
 after checking the namespace belongs to its project. If a prerequisite is missing (built
-apps, the cluster, Traefik), it fails right away and says what to run. When a step fails,
-the API and worker logs are printed.
+apps including the dashboard, the cluster, Traefik), it fails right away and says what to run. When a step fails,
+the API, worker, and dashboard logs are printed.
 
-A run takes about 30 seconds once the images are cached. CI runs it in the
+A run takes about 40 seconds once the images are cached. CI runs it in the
 `cluster-e2e` job.
 
-Overrides: `E2E_API_PORT`, `KUBE_CONTEXT`, `APP_PUBLIC_PORT`.
+Overrides: `E2E_API_PORT`, `E2E_WEB_PORT`, `KUBE_CONTEXT`, `APP_PUBLIC_PORT`.

@@ -14,14 +14,18 @@ export interface PlatformProcess {
   stop(): Promise<void>;
 }
 
-/** Runs a built app entry point (e.g. apps/api/dist/server.js) with the current Node. */
+/**
+ * Runs a built entry point (e.g. apps/api/dist/server.js) with the current Node. `args` are
+ * passed to the script (e.g. `next start <dir>`).
+ */
 export function startProcess(
   name: string,
   entry: string,
   env: Record<string, string>,
+  args: string[] = [],
 ): PlatformProcess {
   // Explicit env only (plus PATH/HOME for kubeconfig lookup): no .env file, no dev DB.
-  const child: ChildProcess = spawn(process.execPath, [join(E2E.repoRoot, entry)], {
+  const child: ChildProcess = spawn(process.execPath, [join(E2E.repoRoot, entry), ...args], {
     env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });

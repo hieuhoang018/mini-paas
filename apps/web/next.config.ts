@@ -1,14 +1,11 @@
 import type { NextConfig } from "next";
 
-const apiUrl = process.env.API_URL ?? "http://127.0.0.1:3001";
-
+// The /api proxy is a route handler (src/app/api/[...path]/route.ts), not a rewrite:
+// rewrites are fixed at build time, and API_URL must be read when the server runs.
 const config: NextConfig = {
-  // The browser only talks to this origin; /api is proxied to the platform API, so no API
-  // address or credentials ever reach the browser.
-  async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
-  },
   poweredByHeader: false,
+  // `next dev` would otherwise write an AGENTS.md here; agent docs live in agents-docs/.
+  agentRules: false,
 };
 
 export default config;
