@@ -1,0 +1,44 @@
+/// A GitHub App installation linked to a MiniPaaS user. Installation access tokens are
+/// short-lived and minted on demand, so no GitHub credential is stored here.
+model GithubInstallation {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  /// GitHub's installation id (int64 on GitHub's side).
+  githubInstallationId BigInt    @unique @map("github_installation_id")
+  /// The MiniPaaS user who linked it. With dev auth this is always the local admin.
+  ownerId              String    @map("owner_id") @db.Uuid
+  /// The account the app is installed on, e.g. "octocat".
+  accountLogin         String    @map("account_login")
+  /// "User" or "Organization", as GitHub reports it.
+  accountType          String    @map("account_type")
+  suspendedAt          DateTime? @map("suspended_at") @db.Timestamptz(3)
+  /// Set when the app is uninstalled. The row stays so linked apps keep their history.
+  removedAt            DateTime? @map("removed_at") @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  // Restrict: an installation is never hard-deleted while apps build from it.
+  applications Application[]
+
+  @@index([ownerId])
+  @@map("github_installations")
+}
+
+/// Every accepted (signature-verified) webhook delivery. The unique delivery id makes a
+/// replayed or redelivered event a no-op.
+model WebhookDelivery {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  /// X-GitHub-Delivery header (a GUID).
+  deliveryId           String   @unique @map("delivery_id")
+  /// X-GitHub-Event header, e.g. "workflow_run".
+  event                String
+  /// The payload's "action", e.g. "completed".
+  action               String?
+  githubInstallationId BigInt?  @map("github_installation_id")
+  /// What the API did with it, e.g. "build_recorded" or "ignored_branch". Never the payload.
+  outcome              String
+  receivedAt           DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([receivedAt(sort: Desc)])
+  @@map("webhook_deliveries")
+}

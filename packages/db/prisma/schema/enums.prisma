@@ -41,6 +41,8 @@ enum DeploymentErrorCode {
 
 enum JobKind {
   DEPLOY
+  /// Resolve a successful build's image digest, then queue its deployment.
+  DEPLOY_BUILD
   DELETE_APPLICATION
   DELETE_PROJECT
 }
@@ -50,4 +52,24 @@ enum JobStatus {
   CLAIMED
   DONE
   FAILED
+}
+
+enum ApplicationSource {
+  IMAGE
+  GITHUB
+}
+
+enum DeploymentTrigger {
+  MANUAL
+  GITHUB_BUILD
+}
+
+/// Mapped from GitHub's workflow_run status and conclusion.
+enum BuildStatus {
+  QUEUED
+  IN_PROGRESS
+  SUCCEEDED
+  FAILED
+  /// Cancelled, skipped, or otherwise not a pass or fail.
+  CANCELLED
 }

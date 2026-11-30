@@ -14,6 +14,7 @@ describe("toApplicationDto", () => {
       "http://web.localhost:8080",
     );
     expect(dto).toMatchObject({
+      source: { type: "IMAGE" },
       image: "nginx:1.28-alpine",
       resources: { cpuMillicores: 100, memoryMiB: 128 },
       url: "http://web.localhost:8080",
@@ -21,6 +22,8 @@ describe("toApplicationDto", () => {
       latestDeployment: {
         status: "FAILED",
         error: { code: "IMAGE_PULL_FAILED", message: "Image not found" },
+        trigger: "MANUAL",
+        commitSha: null,
       },
     });
     expect(dto).not.toHaveProperty("imageReference");

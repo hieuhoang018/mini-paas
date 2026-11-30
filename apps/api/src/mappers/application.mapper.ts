@@ -1,5 +1,6 @@
 import type { ApplicationWithLatest } from "../repositories/application.repository.js";
 import type { ApplicationDto } from "@minipaas/contracts";
+import { toApplicationSourceDto } from "./application-source.mapper.js";
 import { toDeploymentDto } from "./deployment.mapper.js";
 
 export function toApplicationDto(app: ApplicationWithLatest, url: string): ApplicationDto {
@@ -8,6 +9,7 @@ export function toApplicationDto(app: ApplicationWithLatest, url: string): Appli
     projectId: app.projectId,
     name: app.name,
     slug: app.slug,
+    source: toApplicationSourceDto(app),
     image: app.imageReference,
     containerPort: app.containerPort,
     resources: { cpuMillicores: app.cpuMillicores, memoryMiB: app.memoryMiB },

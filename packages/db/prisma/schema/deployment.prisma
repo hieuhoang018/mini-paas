@@ -10,6 +10,10 @@ model Deployment {
   memoryMiB        Int                  @map("memory_mib")
   replicas         Int
   healthCheckPath  String?              @map("health_check_path")
+  /// MANUAL: a user asked (deploy, retry, rollback). GITHUB_BUILD: a successful build.
+  trigger          DeploymentTrigger    @default(MANUAL)
+  /// The commit a GitHub build deployed. Null for image apps.
+  commitSha        String?              @map("commit_sha")
   status           DeploymentStatus     @default(QUEUED)
   errorCode        DeploymentErrorCode? @map("error_code")
   /// Sanitized, user-safe text. Never raw cluster errors or stack traces.
@@ -21,18 +25,22 @@ model Deployment {
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   requestedBy User        @relation(fields: [requestedById], references: [id], onDelete: Restrict)
   job         Job?
+  build       Build?
 
   @@index([applicationId, createdAt(sort: Desc)])
   @@map("deployments")
 }
 
-/// Durable work item for the worker: deploying a deployment, or deleting an app or project.
+/// Durable work item for the worker: deploying a deployment, queueing the deployment of a
+/// finished build, or deleting an app or project.
 /// Delete jobs keep a snapshot of their target (no foreign keys), so the record outlives it.
 model Job {
   id            String    @id @default(uuid(7)) @db.Uuid
   kind          JobKind   @default(DEPLOY)
   /// Set for DEPLOY jobs only (enforced by a CHECK constraint in the migration).
   deploymentId  String?   @unique @map("deployment_id") @db.Uuid
+  /// Set for DEPLOY_BUILD jobs only (CHECK constraint).
+  buildId       String?   @unique @map("build_id") @db.Uuid
   /// Delete targets (snapshot). applicationId is null for DELETE_PROJECT.
   projectId     String?   @map("project_id") @db.Uuid
   applicationId String?   @map("application_id") @db.Uuid
@@ -51,6 +59,7 @@ model Job {
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   deployment Deployment? @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  build      Build?      @relation(fields: [buildId], references: [id], onDelete: Cascade)
 
   @@index([status, nextAttemptAt])
   @@index([applicationId])

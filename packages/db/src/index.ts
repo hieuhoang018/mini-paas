@@ -11,15 +11,21 @@ export { Prisma, PrismaClient } from "./generated/prisma/client.js";
 export type {
   Application,
   AuditEvent,
+  Build,
   Deployment,
+  GithubInstallation,
   Job,
   Project,
   User,
+  WebhookDelivery,
 } from "./generated/prisma/client.js";
 export {
+  ApplicationSource,
   ApplicationStatus,
+  BuildStatus,
   DeploymentErrorCode,
   DeploymentStatus,
+  DeploymentTrigger,
   JobKind,
   JobStatus,
   ProjectStatus,

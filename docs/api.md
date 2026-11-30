@@ -115,7 +115,9 @@ curl -X POST localhost:3001/api/v1/projects/$PROJECT_ID/applications \
 | `healthCheckPath` | no       | e.g. `/healthz`; without it, health checks are a TCP connect                                                                                              |
 
 The response includes `hostname`, `url`, `status` (`NOT_DEPLOYED`, `DEPLOYING`, `RUNNING`,
-`FAILED`, `DELETING`) and `latestDeployment`.
+`FAILED`, `DELETING`), `latestDeployment`, and `source`: `{"type": "IMAGE"}` for apps created
+this way. Apps built from GitHub (coming in M3) have
+`{"type": "GITHUB", "repository": "owner/name", "branch": "main", "workflowPath": "..."}`.
 
 ### Deploy
 
@@ -130,7 +132,8 @@ as the new setting. Only one deployment per app can be `QUEUED` or `APPLYING` at
 another request returns `409 DEPLOYMENT_IN_PROGRESS`.
 
 Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `READY` | `FAILED`
-(with `error.code` and a safe `error.message`). The [worker](worker.md) does the actual
+(with `error.code` and a safe `error.message`). A deployment also has `trigger` (`MANUAL`, or
+`GITHUB_BUILD` once GitHub builds exist) and `commitSha` (null for image apps). The [worker](worker.md) does the actual
 deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
 
 ### Logs

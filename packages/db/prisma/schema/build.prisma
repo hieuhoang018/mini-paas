@@ -1,0 +1,35 @@
+/// One GitHub Actions run of the app's build workflow, as reported by verified webhooks.
+/// A successful build gets an image digest and a deployment; a failed one never does.
+model Build {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  applicationId   String      @map("application_id") @db.Uuid
+  githubRunId     BigInt      @map("github_run_id")
+  /// Re-running a workflow keeps the run id and increments the attempt.
+  runAttempt      Int         @default(1) @map("run_attempt")
+  commitSha       String      @map("commit_sha")
+  /// First line of the commit message, shortened. Shown in the UI.
+  commitMessage   String?     @map("commit_message")
+  branch          String
+  status          BuildStatus @default(QUEUED)
+  /// GitHub's raw conclusion, e.g. "failure" or "timed_out", when finished.
+  conclusion      String?
+  /// Link to the run on github.com.
+  runUrl          String?     @map("run_url")
+  /// Set by the worker after resolving the commit's image tag, e.g. "sha256:…".
+  imageDigest     String?     @map("image_digest")
+  /// Why a successful build was not deployed (e.g. IMAGE_NOT_FOUND). Safe to show.
+  deployErrorCode String?     @map("deploy_error_code")
+  deploymentId    String?     @unique @map("deployment_id") @db.Uuid
+  startedAt       DateTime?   @map("started_at") @db.Timestamptz(3)
+  finishedAt      DateTime?   @map("finished_at") @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  deployment  Deployment? @relation(fields: [deploymentId], references: [id], onDelete: SetNull)
+  job         Job?
+
+  @@unique([applicationId, githubRunId, runAttempt])
+  @@index([applicationId, createdAt(sort: Desc)])
+  @@map("builds")
+}

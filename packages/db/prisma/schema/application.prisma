@@ -1,25 +1,39 @@
 model Application {
-  id              String            @id @default(uuid(7)) @db.Uuid
-  projectId       String            @map("project_id") @db.Uuid
-  name            String
-  slug            String
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  projectId          String            @map("project_id") @db.Uuid
+  name               String
+  slug               String
   /// Desired configuration. Each Deployment snapshots these values when queued.
-  imageReference  String            @map("image_reference")
-  containerPort   Int               @map("container_port")
+  imageReference     String            @map("image_reference")
+  containerPort      Int               @map("container_port")
   /// Platform-generated; unique across all projects because it routes traffic.
-  hostname        String            @unique
-  cpuMillicores   Int               @map("cpu_millicores")
-  memoryMiB       Int               @map("memory_mib")
-  replicas        Int               @default(1)
-  healthCheckPath String?           @map("health_check_path")
-  status          ApplicationStatus @default(NOT_DEPLOYED)
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  hostname           String            @unique
+  cpuMillicores      Int               @map("cpu_millicores")
+  memoryMiB          Int               @map("memory_mib")
+  replicas           Int               @default(1)
+  healthCheckPath    String?           @map("health_check_path")
+  status             ApplicationStatus @default(NOT_DEPLOYED)
+  /// IMAGE: the user sets imageReference. GITHUB: builds produce the image; imageReference
+  /// is the repository's GHCR image without a tag (CHECK constraint in the migration).
+  sourceType         ApplicationSource @default(IMAGE) @map("source_type")
+  installationId     String?           @map("installation_id") @db.Uuid
+  /// GitHub's repository id: stable across renames, used to match webhooks.
+  githubRepoId       BigInt?           @map("github_repo_id")
+  /// "owner/name", refreshed from webhooks when the repository is renamed.
+  githubRepoFullName String?           @map("github_repo_full_name")
+  githubBranch       String?           @map("github_branch")
+  /// Only runs of this workflow file count as builds, e.g. ".github/workflows/minipaas.yml".
+  githubWorkflowPath String?           @map("github_workflow_path")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   // Restrict: a project is deleted only after its apps (and their cluster objects) are gone.
-  project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  deployments Deployment[]
+  project      Project             @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  deployments  Deployment[]
+  builds       Build[]
+  installation GithubInstallation? @relation(fields: [installationId], references: [id], onDelete: Restrict)
 
   @@unique([projectId, slug])
+  @@index([githubRepoId])
   @@map("applications")
 }

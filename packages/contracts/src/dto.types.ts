@@ -6,6 +6,9 @@
 export type ProjectStatus = "ACTIVE" | "DELETING";
 export type ApplicationStatus = "NOT_DEPLOYED" | "DEPLOYING" | "RUNNING" | "FAILED" | "DELETING";
 export type DeploymentStatus = "QUEUED" | "APPLYING" | "READY" | "FAILED" | "CANCELLED";
+/** MANUAL: a user deployed, retried, or rolled back. GITHUB_BUILD: a successful build. */
+export type DeploymentTrigger = "MANUAL" | "GITHUB_BUILD";
+export type BuildStatus = "QUEUED" | "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "CANCELLED";
 
 export interface UserDto {
   id: string;
@@ -38,17 +41,34 @@ export interface DeploymentDto {
   replicas: number;
   healthCheckPath: string | null;
   error: { code: string; message: string | null } | null;
+  trigger: DeploymentTrigger;
+  /** The commit a GitHub build deployed; null for image apps. */
+  commitSha: string | null;
   requestedById: string;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
 }
 
+/** Where an app's image comes from. */
+export type ApplicationSourceDto =
+  | { type: "IMAGE" }
+  | {
+      type: "GITHUB";
+      /** "owner/name". */
+      repository: string;
+      branch: string;
+      /** Only runs of this workflow file deploy, e.g. ".github/workflows/minipaas.yml". */
+      workflowPath: string;
+    };
+
 export interface ApplicationDto {
   id: string;
   projectId: string;
   name: string;
   slug: string;
+  source: ApplicationSourceDto;
+  /** Image apps: the image to deploy. GitHub apps: the GHCR repository builds push to. */
   image: string;
   containerPort: number;
   resources: ResourcesDto;
@@ -60,6 +80,36 @@ export interface ApplicationDto {
   latestDeployment: DeploymentDto | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A GitHub App installation linked to the current user. GitHub ids are strings. */
+export interface GithubInstallationDto {
+  id: string;
+  githubInstallationId: string;
+  accountLogin: string;
+  accountType: string;
+  suspended: boolean;
+  createdAt: string;
+}
+
+/** One GitHub Actions run of an app's build workflow. */
+export interface BuildDto {
+  id: string;
+  applicationId: string;
+  status: BuildStatus;
+  commitSha: string;
+  commitMessage: string | null;
+  branch: string;
+  /** GitHub's conclusion when finished, e.g. "failure". */
+  conclusion: string | null;
+  runUrl: string | null;
+  imageDigest: string | null;
+  /** Why a successful build wasn't deployed, e.g. IMAGE_NOT_FOUND. */
+  deployErrorCode: string | null;
+  deploymentId: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
 }
 
 export interface QueuedDeploymentDto {

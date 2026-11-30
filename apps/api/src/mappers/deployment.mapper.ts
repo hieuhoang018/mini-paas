@@ -14,6 +14,8 @@ export function toDeploymentDto(deployment: Deployment): DeploymentDto {
     error: deployment.errorCode
       ? { code: deployment.errorCode, message: deployment.safeErrorMessage }
       : null,
+    trigger: deployment.trigger,
+    commitSha: deployment.commitSha,
     requestedById: deployment.requestedById,
     createdAt: deployment.createdAt.toISOString(),
     startedAt: deployment.startedAt?.toISOString() ?? null,
