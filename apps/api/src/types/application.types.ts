@@ -1,3 +1,5 @@
+import type { GithubSourceFields } from "./github.types.js";
+
 /** Deployable settings, shared by Application (desired) and Deployment (snapshot). */
 export interface WorkloadConfig {
   image: string;
@@ -13,4 +15,6 @@ export interface NewApplication extends WorkloadConfig {
   name: string;
   slug: string;
   hostname: string;
+  /** Set for apps built from GitHub; image apps leave it out. */
+  source?: GithubSourceFields;
 }

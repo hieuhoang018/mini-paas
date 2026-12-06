@@ -5,6 +5,7 @@ import {
   DEFAULT_REPLICAS,
 } from "../constants/defaults.js";
 import { ConfirmationError } from "../errors/confirmation.error.js";
+import { ServiceUnavailableError } from "../errors/service-unavailable.error.js";
 import { NotFoundError } from "../errors/not-found.error.js";
 import type {
   ApplicationRepository,
@@ -14,6 +15,7 @@ import type { DeletionRepository } from "../repositories/deletion.repository.js"
 import type { ProjectRepository } from "../repositories/project.repository.js";
 import type { CreateApplicationBody } from "../schemas/application.schemas.js";
 import type { CurrentUser } from "../types/user.types.js";
+import type { GithubService } from "./github.service.js";
 import { appHostname, publicAppUrl } from "../utils/app-url.js";
 import { resolveAppSlug } from "./slug.service.js";
 
@@ -32,6 +34,8 @@ export interface ApplicationServiceDeps {
   deletions: DeletionRepository;
   appDomain: string;
   appPublicPort: number;
+  /** Resolves GitHub sources; without it, creating a GitHub app answers 503. */
+  github?: Pick<GithubService, "resolveSource">;
 }
 
 export function createApplicationService(deps: ApplicationServiceDeps): ApplicationService {
@@ -43,17 +47,32 @@ export function createApplicationService(deps: ApplicationServiceDeps): Applicat
     return project;
   }
 
+  /** Image apps use their image; GitHub apps use the repository builds push to (no tag). */
+  async function resolveImageSource(user: CurrentUser, input: CreateApplicationBody) {
+    if (input.image !== undefined) return { image: input.image, source: undefined };
+    if (!input.github || !deps.github) {
+      throw new ServiceUnavailableError(
+        "GITHUB_NOT_CONFIGURED",
+        "GitHub isn't set up on this MiniPaaS (see docs/github.md)",
+      );
+    }
+    const resolved = await deps.github.resolveSource(user, input.github);
+    return { image: resolved.imageRepository, source: resolved.source };
+  }
+
   return {
     async create(user, projectId, input) {
       await requireProject(user, projectId);
       const slug = resolveAppSlug(input.slug, input.name);
+      const { image, source } = await resolveImageSource(user, input);
       return applications.create(
         {
           projectId,
           name: input.name,
           slug,
           hostname: appHostname(slug, deps.appDomain),
-          image: input.image,
+          image,
+          ...(source ? { source } : {}),
           containerPort: input.containerPort,
           cpuMillicores: input.resources?.cpuMillicores ?? DEFAULT_CPU_MILLICORES,
           memoryMiB: input.resources?.memoryMiB ?? DEFAULT_MEMORY_MIB,

@@ -1,4 +1,5 @@
 import type { Application, Deployment } from "@minipaas/db";
+import { BadRequestError } from "../errors/bad-request.error.js";
 import { NotFoundError } from "../errors/not-found.error.js";
 import type { ApplicationRepository } from "../repositories/application.repository.js";
 import type {
@@ -9,6 +10,7 @@ import type { CreateDeploymentBody } from "../schemas/deployment.schemas.js";
 import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
 import type { CurrentUser } from "../types/user.types.js";
+import { isPinnedTo } from "../utils/pinned-image.js";
 
 export interface DeploymentService {
   queue(
@@ -54,10 +56,23 @@ export function createDeploymentService({
   return {
     async queue(user, applicationId, overrides) {
       const app = await requireApplication(user, applicationId);
+      let commitSha: string | null = null;
+      // A GitHub app deploys what its builds produced: only an earlier build's pinned image
+      // (retry, rollback) may be deployed by hand, never the tagless repository.
+      if (app.sourceType === "GITHUB") {
+        if (!overrides.image || !isPinnedTo(app.imageReference, overrides.image)) {
+          throw new BadRequestError(
+            "GITHUB_APP_IMAGE",
+            "This app deploys its GitHub builds: push a commit, or redeploy an earlier deployment",
+          );
+        }
+        commitSha = await deployments.findCommitForImage(app.id, overrides.image);
+      }
       return deployments.queue({
         applicationId,
         requestedById: user.id,
         config: resolveWorkloadConfig(app, overrides),
+        commitSha,
       });
     },
 

@@ -5,6 +5,7 @@ import { applicationRoutes } from "./application.routes.js";
 import { auditRoutes } from "./audit.routes.js";
 import { clusterRoutes } from "./cluster.routes.js";
 import { deploymentRoutes } from "./deployment.routes.js";
+import { githubRoutes } from "./github.routes.js";
 import { logRoutes } from "./log.routes.js";
 import { meRoutes } from "./me.routes.js";
 import { projectRoutes } from "./project.routes.js";
@@ -24,4 +25,5 @@ export const apiV1Routes: FastifyPluginAsync<ApiV1Options> = async (
   await app.register(runtimeRoutes, { runtime: services.runtime });
   await app.register(auditRoutes, { audit: services.audit });
   await app.register(clusterRoutes, { cluster: services.cluster });
+  await app.register(githubRoutes, { github: services.github });
 };

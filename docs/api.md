@@ -37,12 +37,18 @@ Every error has the same shape:
 | 400    | `VALIDATION_FAILED`                                             | Body, params, or query failed validation         |
 | 400    | `BAD_REQUEST`                                                   | Malformed JSON or similar                        |
 | 400    | `CONFIRMATION_MISMATCH`                                         | A delete's `?confirm=` isn't the resource's slug |
+| 400    | `INVALID_INSTALL_STATE`                                         | GitHub install link expired or not started here  |
+| 400    | `REPOSITORY_NOT_ACCESSIBLE`, `BRANCH_NOT_FOUND`                 | GitHub source the App can't build                |
+| 400    | `UNSUPPORTED_REPOSITORY_NAME`, `GITHUB_APP_IMAGE`               | GitHub source or deploy not allowed              |
 | 401    | `UNAUTHORIZED`                                                  | No user (not reachable with dev auth)            |
 | 404    | `NOT_FOUND`                                                     | Missing, or owned by another user                |
 | 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS`        | Conflicts                                        |
 | 409    | `APPLICATION_DELETING`, `PROJECT_DELETING`, `PROJECT_NOT_EMPTY` | Conflicts with a deletion                        |
+| 409    | `INSTALLATION_LINKED_ELSEWHERE`, `INSTALLATION_SUSPENDED`       | GitHub installation can't be used                |
 | 500    | `INTERNAL_ERROR`                                                | Unexpected; details are logged, never returned   |
+| 502    | `GITHUB_UNAVAILABLE`                                            | GitHub failed; `details.githubCode` says how     |
 | 503    | `CLUSTER_UNAVAILABLE`                                           | Logs or runtime requested, cluster unreachable   |
+| 503    | `GITHUB_NOT_CONFIGURED`                                         | GitHub endpoint used, no GitHub App configured   |
 
 ## Health
 
@@ -72,6 +78,11 @@ Every error has the same shape:
 | GET    | `/api/v1/applications/:applicationId/runtime`        | 200     |
 | GET    | `/api/v1/applications/:applicationId/events`         | 200     |
 | GET    | `/api/v1/projects/:projectId/events`                 | 200     |
+| GET    | `/api/v1/github/status`                              | 200     |
+| GET    | `/api/v1/github/install-url`                         | 200     |
+| POST   | `/api/v1/github/installations`                       | 201/200 |
+| GET    | `/api/v1/github/installations`                       | 200     |
+| GET    | `/api/v1/github/installations/:id/repositories`      | 200     |
 
 Lists return `{ "items": [...] }`. Deployment history is paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
@@ -109,15 +120,17 @@ curl -X POST localhost:3001/api/v1/projects/$PROJECT_ID/applications \
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`            | yes      | 1–100 chars                                                                                                                                               |
 | `slug`            | no       | Derived from `name`; becomes the hostname `<slug>.localhost`; must be unique across all apps; `api`, `www`, `admin`, `dashboard`, `minipaas` are reserved |
-| `image`           | yes      | Public OCI image reference, e.g. `ghcr.io/owner/app:1.2.3`                                                                                                |
+| `image`           | one of   | Public OCI image reference, e.g. `ghcr.io/owner/app:1.2.3`                                                                                                |
+| `github`          | one of   | Build from a repository instead: `{ "installationId", "repositoryId", "branch"? }` (see [GitHub](#github))                                                |
 | `containerPort`   | yes      | 1–65535                                                                                                                                                   |
 | `resources`       | no       | `{ "cpuMillicores": 10–2000 (100), "memoryMiB": 16–4096 (128) }`                                                                                          |
 | `healthCheckPath` | no       | e.g. `/healthz`; without it, health checks are a TCP connect                                                                                              |
 
 The response includes `hostname`, `url`, `status` (`NOT_DEPLOYED`, `DEPLOYING`, `RUNNING`,
 `FAILED`, `DELETING`), `latestDeployment`, and `source`: `{"type": "IMAGE"}` for apps created
-this way. Apps built from GitHub (coming in M3) have
-`{"type": "GITHUB", "repository": "owner/name", "branch": "main", "workflowPath": "..."}`.
+this way. Apps built from GitHub have
+`{"type": "GITHUB", "repository": "owner/name", "branch": "main", "workflowPath": "..."}`, and
+their `image` is the repository builds push to, without a tag (e.g. `ghcr.io/owner/name`).
 
 ### Deploy
 
@@ -130,6 +143,10 @@ The body is optional. Any of `image`, `containerPort`, `resources`, `healthCheck
 `null` to go back to TCP checks) overrides the app's settings for this deploy _and_ is saved
 as the new setting. Only one deployment per app can be `QUEUED` or `APPLYING` at a time;
 another request returns `409 DEPLOYMENT_IN_PROGRESS`.
+
+A GitHub app deploys its builds. By hand it only accepts an `image` pinned to a digest of its
+own repository (`ghcr.io/owner/name@sha256:…`, i.e. an earlier deployment: retry or roll
+back), which isn't saved as the app's image; anything else is `400 GITHUB_APP_IMAGE`.
 
 Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `READY` | `FAILED`
 (with `error.code` and a safe `error.message`). A deployment also has `trigger` (`MANUAL`, or
@@ -266,3 +283,39 @@ anything. The [worker](worker.md) does the actual removal.
 
 Repeating a delete while it's pending is safe (no second job). If a deletion fails, the
 resource stays `DELETING` and sending the delete again retries it.
+
+### GitHub
+
+These endpoints need a GitHub App configured (see [GitHub integration](github.md)); without
+one, `GET /github/status` says `"configured": false` and the others answer
+`503 GITHUB_NOT_CONFIGURED`. GitHub ids are strings in JSON.
+
+1. `GET /api/v1/github/install-url` returns `{ "url", "expiresAt" }`. Send the browser to
+   `url` to install the App on chosen repositories. The link carries a `state` bound to you,
+   valid for 15 minutes (and only until the API restarts).
+2. GitHub sends the browser back to the App's setup URL with `installation_id` and `state`.
+   Post both:
+
+   ```bash
+   curl -X POST localhost:3001/api/v1/github/installations \
+     -H 'content-type: application/json' \
+     -d '{"installationId": "51234567", "state": "<state>"}'
+   ```
+
+   The API checks the installation with GitHub and links it to you: `201`, or `200` when it
+   was already linked to you. An installation linked to another user is
+   `409 INSTALLATION_LINKED_ELSEWHERE`.
+
+3. `GET /api/v1/github/installations/:id/repositories` lists what the installation can access
+   (`id`, `fullName`, `defaultBranch`, `private`).
+4. Create an app with `github` instead of `image`:
+
+   ```bash
+   curl -X POST localhost:3001/api/v1/projects/$PROJECT_ID/applications \
+     -H 'content-type: application/json' \
+     -d '{"name": "Hello", "containerPort": 3000,
+          "github": {"installationId": "<id>", "repositoryId": "812345678", "branch": "main"}}'
+   ```
+
+   `branch` defaults to the repository's default branch and must exist. Builds of
+   `.github/workflows/minipaas.yml` on that branch deploy the app (coming in the next steps).

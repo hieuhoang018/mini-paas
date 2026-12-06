@@ -1,4 +1,5 @@
 import type { ApiConfig } from "../types/config.types.js";
+import { loadGithubConfig, loadRegistryUrl } from "./github-env.js";
 import { isLoopbackHost } from "../utils/is-loopback-host.js";
 import { parsePort } from "../utils/parse-port.js";
 
@@ -34,5 +35,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     appPublicPort: parsePort(env.APP_PUBLIC_PORT, DEFAULT_APP_PUBLIC_PORT, "APP_PUBLIC_PORT"),
     devAdminEmail: env.DEV_ADMIN_EMAIL ?? "admin@localhost",
     kubeContext: env.KUBE_CONTEXT || "k3d-minipaas",
+    github: loadGithubConfig(env),
+    registryUrl: loadRegistryUrl(env),
   };
 }

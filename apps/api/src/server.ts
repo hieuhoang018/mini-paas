@@ -2,6 +2,7 @@ import { createPrismaClient } from "@minipaas/db";
 import { loadKubeConfig } from "@minipaas/kubernetes/client";
 import { createClusterReader } from "./adapters/kubernetes/cluster-reader.adapter.js";
 import { databaseHealthCheck } from "./adapters/database-health.adapter.js";
+import { createGithubIntegration } from "./adapters/github/github-integration.adapter.js";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createServices } from "./dependencies.js";
@@ -26,14 +27,21 @@ const cluster = (() => {
   }
 })();
 
+// GitHub App (optional). A configured but unreadable key stops startup with a clear error.
+const github = config.github ? createGithubIntegration(config.github) : null;
+
 const app = buildApp({
   fastify: { logger: { level: config.logLevel } },
   healthChecks: { database: databaseHealthCheck(prisma) },
-  api: { services: createServices(prisma, config, cluster), resolveUser: async () => devAdmin },
+  api: {
+    services: createServices(prisma, config, cluster, github),
+    resolveUser: async () => devAdmin,
+  },
 });
 app.addHook("onClose", () => prisma.$disconnect());
 registerGracefulShutdown(app);
 if (clusterError) app.log.warn({ err: clusterError }, "no cluster access: logs are unavailable");
+if (!github) app.log.info("GitHub App not configured: GitHub endpoints answer 503");
 
 try {
   await app.listen({ host: config.host, port: config.port });

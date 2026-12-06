@@ -14,6 +14,8 @@ describe("loadConfig", () => {
       appPublicPort: 8080,
       devAdminEmail: "admin@localhost",
       kubeContext: "k3d-minipaas",
+      github: null,
+      registryUrl: "https://ghcr.io",
     });
   });
 

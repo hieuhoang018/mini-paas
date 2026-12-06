@@ -102,3 +102,71 @@ describe("ApplicationService", () => {
     });
   });
 });
+
+describe("ApplicationService with a GitHub source", () => {
+  const source = {
+    sourceType: "GITHUB" as const,
+    installationId: "0190a000-0000-7000-8000-0000000000f1",
+    githubRepoId: 812_345_678n,
+    githubRepoFullName: "octo/hello",
+    githubBranch: "main",
+    githubWorkflowPath: ".github/workflows/minipaas.yml",
+  };
+  const body = {
+    name: "Hello",
+    containerPort: 3000,
+    github: { installationId: source.installationId, repositoryId: 812_345_678n },
+  };
+
+  function withGithub(github?: Parameters<typeof createApplicationService>[0]["github"]) {
+    const project = makeProject({ ownerId: ALICE.id });
+    const applications = fakeApplicationRepository();
+    const service = createApplicationService({
+      projects: fakeProjectRepository([project]).repo,
+      applications: applications.repo,
+      deletions: fakeDeletionRepository().repo,
+      appDomain: "localhost",
+      appPublicPort: 8080,
+      ...(github ? { github } : {}),
+    });
+    return { service, project, created: applications.created };
+  }
+
+  it("stores the resolved source and the repository builds push to as its image", async () => {
+    const calls: unknown[] = [];
+    const { service, project } = withGithub({
+      async resolveSource(user, input) {
+        calls.push([user.id, input]);
+        return { source, imageRepository: "ghcr.io/octo/hello" };
+      },
+    });
+    const app = await service.create(ALICE, project.id, body);
+    expect(app).toMatchObject({
+      ...source,
+      imageReference: "ghcr.io/octo/hello",
+      hostname: "hello.localhost",
+    });
+    expect(calls).toEqual([[ALICE.id, body.github]]);
+  });
+
+  it("answers 503 when GitHub isn't available", async () => {
+    const { service, project, created } = withGithub();
+    await expect(service.create(ALICE, project.id, body)).rejects.toMatchObject({
+      statusCode: 503,
+      code: "GITHUB_NOT_CONFIGURED",
+    });
+    expect(created).toEqual([]);
+  });
+
+  it("checks the project before asking GitHub", async () => {
+    let asked = false;
+    const { service, project } = withGithub({
+      async resolveSource() {
+        asked = true;
+        return { source, imageRepository: "ghcr.io/octo/hello" };
+      },
+    });
+    await expect(service.create(BOB, project.id, body)).rejects.toBeInstanceOf(NotFoundError);
+    expect(asked).toBe(false);
+  });
+});

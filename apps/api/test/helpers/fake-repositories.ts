@@ -32,8 +32,13 @@ export function fakeApplicationRepository(seed: Array<{ app: Application; ownerI
   const rows = [...seed];
   const created: Application[] = [];
   const repo: ApplicationRepository = {
-    async create({ image, ...data }) {
-      const app = makeApplication({ ...data, imageReference: image, id: crypto.randomUUID() });
+    async create({ image, source, ...data }) {
+      const app = makeApplication({
+        ...data,
+        ...source,
+        imageReference: image,
+        id: crypto.randomUUID(),
+      });
       created.push(app);
       return app;
     },
@@ -61,8 +66,16 @@ export function fakeDeploymentRepository() {
     },
     listByApplication: async () => ({ items: [], nextCursor: null }),
     findByIdForOwner: async () => null,
+    findCommitForImage: async () => commitForImage,
   };
-  return { repo, queued };
+  let commitForImage: string | null = null;
+  return {
+    repo,
+    queued,
+    setCommitForImage: (sha: string | null) => {
+      commitForImage = sha;
+    },
+  };
 }
 
 export function fakeDeletionRepository() {

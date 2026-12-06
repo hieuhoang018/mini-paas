@@ -56,6 +56,7 @@ describe("DeploymentService", () => {
         applicationId: app.id,
         requestedById: ALICE.id,
         config: expect.objectContaining({ containerPort: 8080, image: app.imageReference }),
+        commitSha: null,
       },
     ]);
   });
@@ -72,5 +73,54 @@ describe("DeploymentService", () => {
     await expect(service.get(ALICE, "0190a000-0000-7000-8000-00000000dead")).rejects.toThrow(
       NotFoundError,
     );
+  });
+});
+
+describe("DeploymentService for GitHub apps", () => {
+  const DIGEST = `sha256:${"c".repeat(64)}`;
+  function setup() {
+    const app = makeApplication({
+      sourceType: "GITHUB",
+      imageReference: "ghcr.io/octo/hello",
+      installationId: "0190a000-0000-7000-8000-0000000000f1",
+      githubRepoId: 812_345_678n,
+      githubRepoFullName: "octo/hello",
+      githubBranch: "main",
+      githubWorkflowPath: ".github/workflows/minipaas.yml",
+    });
+    const applications = fakeApplicationRepository([{ app, ownerId: ALICE.id }]);
+    const deployments = fakeDeploymentRepository();
+    const service = createDeploymentService({
+      applications: applications.repo,
+      deployments: deployments.repo,
+    });
+    return { service, app, deployments };
+  }
+
+  it.each([
+    ["no image", {}],
+    ["the tagless repository", { image: "ghcr.io/octo/hello" }],
+    ["a tag", { image: "ghcr.io/octo/hello:latest" }],
+    ["another repository's digest", { image: `ghcr.io/octo/other@${DIGEST}` }],
+  ])("refuses a manual deploy with %s", async (_, overrides) => {
+    const { service, app, deployments } = setup();
+    await expect(service.queue(ALICE, app.id, overrides)).rejects.toMatchObject({
+      statusCode: 400,
+      code: "GITHUB_APP_IMAGE",
+    });
+    expect(deployments.queued).toEqual([]);
+  });
+
+  it("redeploys an earlier build's pinned image with that build's commit", async () => {
+    const { service, app, deployments } = setup();
+    deployments.setCommitForImage("a".repeat(40));
+    await service.queue(ALICE, app.id, {
+      image: `ghcr.io/octo/hello@${DIGEST}`,
+      containerPort: 3000,
+    });
+    expect(deployments.queued[0]).toMatchObject({
+      config: { image: `ghcr.io/octo/hello@${DIGEST}`, containerPort: 3000 },
+      commitSha: "a".repeat(40),
+    });
   });
 });

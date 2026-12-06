@@ -29,7 +29,7 @@ function flatten(app: Application & { deployments: Deployment[] }): ApplicationW
 
 export function createApplicationRepository(prisma: PrismaClient): ApplicationRepository {
   return {
-    async create({ image, ...data }, actorId) {
+    async create({ image, source, ...data }, actorId) {
       try {
         return await prisma.$transaction(async (tx) => {
           // Shared lock: waits for (and is blocked by) a concurrent project deletion request.
@@ -38,13 +38,23 @@ export function createApplicationRepository(prisma: PrismaClient): ApplicationRe
           if (project?.status === "DELETING") {
             throw new ConflictError("PROJECT_DELETING", "This project is being deleted");
           }
-          const app = await tx.application.create({ data: { ...data, imageReference: image } });
+          const app = await tx.application.create({
+            data: { ...data, ...source, imageReference: image },
+          });
           await recordAuditEvent(tx, {
             action: "application.created",
             actorId,
             projectId: app.projectId,
             applicationId: app.id,
-            metadata: { name: app.name, slug: app.slug, image, hostname: app.hostname },
+            metadata: {
+              name: app.name,
+              slug: app.slug,
+              image,
+              hostname: app.hostname,
+              ...(source
+                ? { repository: source.githubRepoFullName, branch: source.githubBranch }
+                : {}),
+            },
           });
           return app;
         });

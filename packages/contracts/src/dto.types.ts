@@ -92,6 +92,29 @@ export interface GithubInstallationDto {
   createdAt: string;
 }
 
+/** `GET /github/status`: whether this MiniPaaS has a GitHub App configured. */
+export interface GithubStatusDto {
+  configured: boolean;
+  /** The App's URL name on github.com, e.g. "minipaas-local"; null when not configured. */
+  appSlug: string | null;
+}
+
+/** `GET /github/install-url`: send the browser here to install the App. */
+export interface GithubInstallUrlDto {
+  url: string;
+  /** When the embedded `state` stops being accepted. */
+  expiresAt: string;
+}
+
+/** A repository a linked installation can access. GitHub ids are strings. */
+export interface GithubRepositoryDto {
+  id: string;
+  /** "owner/name". */
+  fullName: string;
+  defaultBranch: string;
+  private: boolean;
+}
+
 /** One GitHub Actions run of an app's build workflow. */
 export interface BuildDto {
   id: string;

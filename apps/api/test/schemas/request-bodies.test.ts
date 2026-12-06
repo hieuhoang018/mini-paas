@@ -34,6 +34,37 @@ describe("createApplicationBodySchema", () => {
   ])("rejects %j", (patch) => {
     expect(createApplicationBodySchema.safeParse({ ...valid, ...patch }).success).toBe(false);
   });
+
+  const github = {
+    installationId: "0190a000-0000-7000-8000-0000000000f1",
+    repositoryId: "812345678",
+  };
+
+  it("accepts a GitHub source instead of an image, with the id as a bigint", () => {
+    const { image: _image, ...noImage } = valid;
+    expect(createApplicationBodySchema.parse({ ...noImage, github })).toMatchObject({
+      github: { installationId: github.installationId, repositoryId: 812_345_678n },
+    });
+  });
+
+  it.each([
+    ["both sources", { ...valid, github }],
+    ["no source", { name: "Web", containerPort: 80 }],
+    [
+      "a numeric repository id",
+      { name: "Web", containerPort: 80, github: { ...github, repositoryId: 812345678 } },
+    ],
+    [
+      "a non-digit repository id",
+      { name: "Web", containerPort: 80, github: { ...github, repositoryId: "-1" } },
+    ],
+    [
+      "unknown GitHub fields",
+      { name: "Web", containerPort: 80, github: { ...github, workflowPath: "x" } },
+    ],
+  ])("rejects %s", (_, body) => {
+    expect(createApplicationBodySchema.safeParse(body).success).toBe(false);
+  });
 });
 
 describe("createDeploymentBodySchema", () => {

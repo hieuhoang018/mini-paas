@@ -9,8 +9,13 @@ export type DeploymentWithJob = Deployment & { job: Job | null };
 export interface QueueDeploymentInput {
   applicationId: string;
   requestedById: string;
-  /** Exactly what will be deployed; also saved as the app's desired settings. */
+  /**
+   * Exactly what will be deployed; also saved as the app's desired settings, except the image
+   * of a GitHub app (its desired image stays the repository builds push to).
+   */
   config: WorkloadConfig;
+  /** The commit being (re)deployed, when known. */
+  commitSha?: string | null;
 }
 
 export interface DeploymentRepository {
@@ -23,6 +28,8 @@ export interface DeploymentRepository {
   listByApplication(applicationId: string, page: PageRequest): Promise<Page<Deployment>>;
   /** Null when the deployment doesn't exist or belongs to someone else. */
   findByIdForOwner(id: string, ownerId: string): Promise<DeploymentWithJob | null>;
+  /** The commit of the app's newest deployment of exactly this image, if any. */
+  findCommitForImage(applicationId: string, image: string): Promise<string | null>;
 }
 
 const ACTIVE_STATUSES = ["QUEUED", "APPLYING"] as const;
@@ -30,11 +37,12 @@ const NEWEST_FIRST = [{ createdAt: "desc" as const }, { id: "desc" as const }];
 
 export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepository {
   return {
-    queue: ({ applicationId, requestedById, config }) =>
+    queue: ({ applicationId, requestedById, config, commitSha = null }) =>
       prisma.$transaction(async (tx) => {
         // Row lock serializes concurrent deploy (and delete) requests for the same app.
-        const [locked] = await tx.$queryRaw<Array<{ status: string }>>`
-          SELECT status::text AS status FROM applications WHERE id = ${applicationId}::uuid FOR UPDATE`;
+        const [locked] = await tx.$queryRaw<Array<{ status: string; source: string }>>`
+          SELECT status::text AS status, source_type::text AS source
+          FROM applications WHERE id = ${applicationId}::uuid FOR UPDATE`;
         if (locked?.status === "DELETING") {
           throw new ConflictError("APPLICATION_DELETING", "This app is being deleted");
         }
@@ -50,13 +58,14 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
         }
 
         const { image, ...rest } = config;
+        const keepImage = locked?.source === "GITHUB";
         const app = await tx.application.update({
           where: { id: applicationId },
-          data: { ...rest, imageReference: image, status: "DEPLOYING" },
+          data: { ...rest, ...(keepImage ? {} : { imageReference: image }), status: "DEPLOYING" },
         });
 
         const deployment = await tx.deployment.create({
-          data: { applicationId, requestedById, ...config, job: { create: {} } },
+          data: { applicationId, requestedById, ...config, commitSha, job: { create: {} } },
           include: { job: true },
         });
         await recordAuditEvent(tx, {
@@ -65,7 +74,7 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
           projectId: app.projectId,
           applicationId,
           deploymentId: deployment.id,
-          metadata: { image },
+          metadata: { image, ...(commitSha ? { commitSha } : {}) },
         });
         return deployment;
       }),
@@ -85,5 +94,14 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
         where: { id, application: { project: { ownerId } } },
         include: { job: true },
       }),
+
+    async findCommitForImage(applicationId, image) {
+      const found = await prisma.deployment.findFirst({
+        where: { applicationId, image, commitSha: { not: null } },
+        orderBy: NEWEST_FIRST,
+        select: { commitSha: true },
+      });
+      return found?.commitSha ?? null;
+    },
   };
 }

@@ -1,6 +1,6 @@
 import { AppError } from "./app-error.js";
 
-export type ServiceUnavailableCode = "CLUSTER_UNAVAILABLE";
+export type ServiceUnavailableCode = "CLUSTER_UNAVAILABLE" | "GITHUB_NOT_CONFIGURED";
 
 /** A dependency (e.g. the cluster) can't be reached right now; the client may retry later. */
 export class ServiceUnavailableError extends AppError {
