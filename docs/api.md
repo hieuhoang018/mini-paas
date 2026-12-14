@@ -40,6 +40,8 @@ Every error has the same shape:
 | 400    | `INVALID_INSTALL_STATE`                                         | GitHub install link expired or not started here  |
 | 400    | `REPOSITORY_NOT_ACCESSIBLE`, `BRANCH_NOT_FOUND`                 | GitHub source the App can't build                |
 | 400    | `UNSUPPORTED_REPOSITORY_NAME`, `GITHUB_APP_IMAGE`               | GitHub source or deploy not allowed              |
+| 400    | `INVALID_WEBHOOK`                                               | Signed webhook with bad headers or body          |
+| 401    | `INVALID_SIGNATURE`                                             | Webhook signature missing or wrong               |
 | 401    | `UNAUTHORIZED`                                                  | No user (not reachable with dev auth)            |
 | 404    | `NOT_FOUND`                                                     | Missing, or owned by another user                |
 | 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS`        | Conflicts                                        |
@@ -83,6 +85,7 @@ Every error has the same shape:
 | POST   | `/api/v1/github/installations`                       | 201/200 |
 | GET    | `/api/v1/github/installations`                       | 200     |
 | GET    | `/api/v1/github/installations/:id/repositories`      | 200     |
+| POST   | `/api/v1/github/webhooks` (GitHub only, signed)      | 202/200 |
 
 Lists return `{ "items": [...] }`. Deployment history is paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
@@ -319,3 +322,21 @@ one, `GET /github/status` says `"configured": false` and the others answer
 
    `branch` defaults to the repository's default branch and must exist. Builds of
    `.github/workflows/minipaas.yml` on that branch deploy the app (coming in the next steps).
+
+#### Webhooks
+
+`POST /api/v1/github/webhooks` is for GitHub, not for clients. It isn't tied to a user: the
+`X-Hub-Signature-256` signature of the raw body (with `GITHUB_WEBHOOK_SECRET`) is the only
+authentication. It needs `content-type: application/json` (otherwise `415`), plus
+`X-GitHub-Event` and `X-GitHub-Delivery`.
+
+| Answer                                                     | When                                   |
+| ---------------------------------------------------------- | -------------------------------------- |
+| `202 {"status": "processed", "outcome": "build_recorded"}` | Handled; `outcome` says what happened  |
+| `200 {"status": "duplicate"}`                              | This delivery id was already handled   |
+| `401 INVALID_SIGNATURE`                                    | Unsigned or altered; nothing is stored |
+| `503 GITHUB_NOT_CONFIGURED`                                | No GitHub App configured               |
+
+Outcomes include `pong`, `build_recorded`, `build_unchanged`, `no_matching_app`,
+`ignored_trigger`, `ignored_fork`, `installation_removed`, `repository_renamed`,
+`ignored_event`. See [GitHub integration](github.md#builds) for how builds are recorded.

@@ -4,9 +4,10 @@ MiniPaaS can deploy an app from a GitHub repository. MiniPaaS never builds code 
 repository's own GitHub Actions workflow builds an image and pushes it to GHCR, and MiniPaaS
 deploys that image when a verified webhook says the build passed.
 
-> **Status (M3, in progress):** connecting GitHub and creating apps from a repository work.
-> Webhooks, automatic deploys, the dashboard screens, and the workflow template come in the
-> next steps; this page grows with them.
+> **Status (M3, in progress):** connecting GitHub, creating apps from a repository, and
+> receiving build webhooks work. Deploying the builds, the dashboard screens, and the workflow
+> template come in the next steps; this page grows with them. Until the deploy step lands,
+> the worker fails the deploy jobs that successful builds create.
 
 ## What you need
 
@@ -22,22 +23,45 @@ deploys that image when a verified webhook says the build passed.
 | Request user authorization | Off                                                          |
 | Repository permissions     | Actions: read, Contents: read, Metadata: read (nothing else) |
 | Where it can be installed  | Only on this account                                         |
+| Webhook                    | Active                                                       |
+| Webhook URL                | Your smee.io channel URL (see below)                         |
+| Webhook secret             | A long random value, e.g. `openssl rand -hex 32`             |
+| Subscribe to events        | Workflow run, Repository                                     |
 
-Webhook settings are added with the webhook step.
+Installation events are always sent to GitHub Apps; you don't subscribe to them.
+
+### Getting webhooks to your machine
+
+GitHub can't reach `127.0.0.1`. For local development, use [smee.io](https://smee.io), the
+relay GitHub documents for developing GitHub Apps:
+
+1. Open `https://smee.io/new` and copy the channel URL into the App's **Webhook URL**.
+2. Forward the channel to the API while you work:
+
+   ```bash
+   npx smee-client --url https://smee.io/<channel> \
+     --target http://127.0.0.1:3001/api/v1/github/webhooks
+   ```
+
+Payloads pass through smee.io, so anyone with the channel URL can read them. They contain
+repository and build details, not credentials, and MiniPaaS checks every one's signature,
+so a forged or altered payload is refused. Tests and CI never use smee.
 
 ## Configure MiniPaaS
 
-Set all three in `.env` (or none, to leave GitHub off):
+Set all four in `.env` (or none, to leave GitHub off):
 
 ```bash
 GITHUB_APP_ID=123456
 GITHUB_APP_SLUG=minipaas-local
 GITHUB_APP_PRIVATE_KEY_PATH=/absolute/path/outside/the/repo/minipaas.private-key.pem
+GITHUB_WEBHOOK_SECRET=<the same value as in the App's settings, 20+ characters>
 ```
 
 - Keep the key file outside the repository and never commit it. Only its path goes in `.env`.
-- The API fails to start if only some of the variables are set, or if the key can't be read.
-  Errors name the setting, never the key.
+- The API fails to start if only some of the variables are set, if the key can't be read,
+  or if the webhook secret is shorter than 20 characters. Errors name the setting, never its
+  value.
 - Installation tokens are created when needed and kept in memory only. MiniPaaS stores no
   GitHub credentials in its database.
 
@@ -53,3 +77,25 @@ app with a `github` source instead of an `image`.
 A GitHub app's image is `ghcr.io/<owner>/<repo>` (lowercased). Its deployments always use an
 exact digest (`@sha256:…`) of that image, so a deployment always means the same build. You
 can't deploy a GitHub app's image by hand except by redeploying an earlier deployment.
+
+## Builds
+
+When a run of `.github/workflows/minipaas.yml` starts or finishes, GitHub sends a
+`workflow_run` webhook. MiniPaaS:
+
+1. checks the body's signature against `GITHUB_WEBHOOK_SECRET` (anything unsigned or altered
+   is refused and not stored);
+2. records the delivery id, so GitHub's redeliveries are ignored;
+3. finds the GitHub apps on that repository, branch, and workflow file whose installation is
+   still linked and not suspended;
+4. records a **build** per app: queued, in progress, then succeeded, failed, or cancelled.
+
+Only runs started by a push (or by hand) on the repository itself count. Pull request runs
+and commits from forks are ignored, even on a branch with the same name.
+
+A build only moves forward. A finished build never changes, so a late, out-of-order, or
+replayed event can't undo a result. A successful build queues exactly one deploy; a failed or
+cancelled build never deploys, and the running version keeps serving.
+
+Uninstalling the App or suspending it stops builds for its apps. Renaming a repository
+updates its apps, including their image path.

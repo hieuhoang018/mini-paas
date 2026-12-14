@@ -5,10 +5,12 @@ import { createDeletionRepository } from "./repositories/deletion.repository.js"
 import { createDeploymentRepository } from "./repositories/deployment.repository.js";
 import { createGithubInstallationRepository } from "./repositories/github-installation.repository.js";
 import { createProjectRepository } from "./repositories/project.repository.js";
+import { createWebhookDeliveryRepository } from "./repositories/webhook-delivery.repository.js";
 import { createApplicationService } from "./services/application.service.js";
 import { createAuditService } from "./services/audit.service.js";
 import { createClusterService } from "./services/cluster.service.js";
 import { createDeploymentService } from "./services/deployment.service.js";
+import { createGithubWebhookService } from "./services/github-webhook.service.js";
 import { createGithubService } from "./services/github.service.js";
 import { createLogService } from "./services/log.service.js";
 import { createProjectService } from "./services/project.service.js";
@@ -33,10 +35,11 @@ export function createServices(
   const applications = createApplicationRepository(prisma);
   const deployments = createDeploymentRepository(prisma);
   const deletions = createDeletionRepository(prisma);
+  const registryHost = new URL(config.registryUrl).host;
   const githubService = createGithubService({
     installations: createGithubInstallationRepository(prisma),
     integration: github,
-    registryHost: new URL(config.registryUrl).host,
+    registryHost,
   });
 
   return {
@@ -55,5 +58,10 @@ export function createServices(
     audit: createAuditService({ audit: createAuditRepository(prisma), projects, applications }),
     cluster: createClusterService({ cluster }),
     github: githubService,
+    webhooks: createGithubWebhookService({
+      deliveries: createWebhookDeliveryRepository(prisma),
+      integration: github,
+      registryHost,
+    }),
   };
 }

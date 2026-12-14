@@ -5,6 +5,7 @@ const FULL = {
   GITHUB_APP_ID: " 123456 ",
   GITHUB_APP_SLUG: "minipaas-local",
   GITHUB_APP_PRIVATE_KEY_PATH: "/keys/minipaas.pem",
+  GITHUB_WEBHOOK_SECRET: "0123456789abcdef0123456789abcdef",
 };
 
 describe("loadGithubConfig", () => {
@@ -18,13 +19,20 @@ describe("loadGithubConfig", () => {
       appId: "123456",
       appSlug: "minipaas-local",
       privateKeyPath: "/keys/minipaas.pem",
+      webhookSecret: "0123456789abcdef0123456789abcdef",
     });
   });
 
   it("names the missing variables without echoing values", () => {
     const run = () => loadGithubConfig({ GITHUB_APP_ID: "123456" });
-    expect(run).toThrow(/GITHUB_APP_SLUG, GITHUB_APP_PRIVATE_KEY_PATH/);
+    expect(run).toThrow(/GITHUB_APP_SLUG, GITHUB_APP_PRIVATE_KEY_PATH, GITHUB_WEBHOOK_SECRET/);
     expect(run).not.toThrow(/123456/);
+  });
+
+  it("requires a webhook secret of real length, without echoing it", () => {
+    const run = () => loadGithubConfig({ ...FULL, GITHUB_WEBHOOK_SECRET: "short-secret" });
+    expect(run).toThrow(/GITHUB_WEBHOOK_SECRET must be at least 20/);
+    expect(run).not.toThrow(/short-secret/);
   });
 
   it("rejects a slug that isn't a URL name", () => {

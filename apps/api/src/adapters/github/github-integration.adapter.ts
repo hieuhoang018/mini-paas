@@ -20,5 +20,6 @@ export function createGithubIntegration(config: GithubAppConfig): GithubIntegrat
     client: createGithubAppClient({ appId: config.appId, privateKeyPem }),
     appSlug: config.appSlug,
     states: createInstallStateSigner(),
+    webhookSecret: config.webhookSecret,
   };
 }

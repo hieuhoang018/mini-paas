@@ -1,6 +1,13 @@
 import type { GithubAppConfig } from "../types/config.types.js";
 
-const VARIABLES = ["GITHUB_APP_ID", "GITHUB_APP_SLUG", "GITHUB_APP_PRIVATE_KEY_PATH"] as const;
+const VARIABLES = [
+  "GITHUB_APP_ID",
+  "GITHUB_APP_SLUG",
+  "GITHUB_APP_PRIVATE_KEY_PATH",
+  "GITHUB_WEBHOOK_SECRET",
+] as const;
+/** GitHub accepts any secret; a short one is easy to guess, so require a real one. */
+const MIN_WEBHOOK_SECRET_LENGTH = 20;
 const DEFAULT_REGISTRY_URL = "https://ghcr.io";
 
 /**
@@ -18,10 +25,17 @@ export function loadGithubConfig(env: NodeJS.ProcessEnv): GithubAppConfig | null
   if (!/^[a-z0-9][a-z0-9-]*$/.test(appSlug)) {
     throw new Error("GITHUB_APP_SLUG must be the App's URL name, e.g. minipaas-local");
   }
+  const webhookSecret = env.GITHUB_WEBHOOK_SECRET!.trim();
+  if (webhookSecret.length < MIN_WEBHOOK_SECRET_LENGTH) {
+    throw new Error(
+      `GITHUB_WEBHOOK_SECRET must be at least ${MIN_WEBHOOK_SECRET_LENGTH} characters (e.g. openssl rand -hex 32)`,
+    );
+  }
   return {
     appId: env.GITHUB_APP_ID!.trim(),
     appSlug,
     privateKeyPath: env.GITHUB_APP_PRIVATE_KEY_PATH!.trim(),
+    webhookSecret,
   };
 }
 

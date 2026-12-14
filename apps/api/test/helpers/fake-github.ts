@@ -48,11 +48,14 @@ export function fakeGithubClient(
   return { client, branchChecks };
 }
 
+export const WEBHOOK_SECRET = "test-webhook-secret-0123456789";
+
 export function fakeGithubIntegration(client: GithubAppClient): GithubIntegration {
   return {
     client,
     appSlug: "minipaas-test",
     states: createInstallStateSigner(Buffer.alloc(32, 1)),
+    webhookSecret: WEBHOOK_SECRET,
   };
 }
 

@@ -16,6 +16,7 @@ describe("createGithubIntegration", () => {
       appId: "1",
       appSlug: "minipaas-test",
       privateKeyPath: path,
+      webhookSecret: "s".repeat(32),
     });
     expect(github.appSlug).toBe("minipaas-test");
     expect(typeof github.client.getInstallation).toBe("function");
@@ -27,6 +28,7 @@ describe("createGithubIntegration", () => {
         appId: "1",
         appSlug: "x",
         privateKeyPath: join(dir, "missing.pem"),
+        webhookSecret: "s".repeat(32),
       }),
     ).toThrow(/GITHUB_APP_PRIVATE_KEY_PATH can't be read/);
 
@@ -36,10 +38,20 @@ describe("createGithubIntegration", () => {
       "-----BEGIN RSA PRIVATE KEY-----\nsupersecret\n-----END RSA PRIVATE KEY-----",
     );
     expect(() =>
-      createGithubIntegration({ appId: "1", appSlug: "x", privateKeyPath: bad }),
+      createGithubIntegration({
+        appId: "1",
+        appSlug: "x",
+        privateKeyPath: bad,
+        webhookSecret: "s".repeat(32),
+      }),
     ).toThrow(/not a readable RSA PEM/);
     expect(() =>
-      createGithubIntegration({ appId: "1", appSlug: "x", privateKeyPath: bad }),
+      createGithubIntegration({
+        appId: "1",
+        appSlug: "x",
+        privateKeyPath: bad,
+        webhookSecret: "s".repeat(32),
+      }),
     ).not.toThrow(/supersecret/);
   });
 });

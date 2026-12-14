@@ -9,6 +9,12 @@ export type AuditAction =
   | "application.deleted"
   | "application.deletion_failed"
   | "github.installation_linked"
+  | "github.installation_removed"
+  | "github.installation_suspended"
+  | "github.installation_unsuspended"
+  | "build.succeeded"
+  | "build.failed"
+  | "build.cancelled"
   | "deployment.queued"
   | "deployment.ready"
   | "deployment.failed";

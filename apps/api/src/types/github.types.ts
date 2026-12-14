@@ -6,6 +6,8 @@ export interface GithubIntegration {
   client: GithubAppClient;
   appSlug: string;
   states: InstallStateSigner;
+  /** Verifies webhook bodies (X-Hub-Signature-256). */
+  webhookSecret: string;
 }
 
 /** Source columns of a GitHub app, as stored on Application. */

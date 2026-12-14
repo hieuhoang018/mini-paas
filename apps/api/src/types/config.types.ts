@@ -23,4 +23,6 @@ export interface GithubAppConfig {
   appSlug: string;
   /** Path to the App's private key PEM. The key itself never goes in env or config. */
   privateKeyPath: string;
+  /** Shared secret GitHub signs webhook bodies with. Never logged. */
+  webhookSecret: string;
 }

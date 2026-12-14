@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerErrorHandler } from "./plugins/error-handler.plugin.js";
 import { apiV1Routes } from "./routes/api-v1.routes.js";
+import { githubWebhookRoutes } from "./routes/github-webhook.routes.js";
 import { healthRoutes } from "./routes/health.routes.js";
 import type { BuildAppOptions } from "./types/app.types.js";
 
@@ -14,6 +15,11 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.register(healthRoutes, { checks: options.healthChecks ?? {} });
   if (options.api) {
     app.register(apiV1Routes, { ...options.api, prefix: "/api/v1" });
+    // Its own scope: no user hook (signature auth) and a raw-body JSON parser.
+    app.register(githubWebhookRoutes, {
+      webhooks: options.api.services.webhooks,
+      prefix: "/api/v1",
+    });
   }
   return app;
 }

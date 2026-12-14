@@ -5,7 +5,8 @@ export type BadRequestCode =
   | "REPOSITORY_NOT_ACCESSIBLE"
   | "BRANCH_NOT_FOUND"
   | "UNSUPPORTED_REPOSITORY_NAME"
-  | "GITHUB_APP_IMAGE";
+  | "GITHUB_APP_IMAGE"
+  | "INVALID_WEBHOOK";
 
 /** A well-formed request the API can't act on, with a stable code. */
 export class BadRequestError extends AppError {
