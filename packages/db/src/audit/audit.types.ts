@@ -15,6 +15,7 @@ export type AuditAction =
   | "build.succeeded"
   | "build.failed"
   | "build.cancelled"
+  | "build.not_deployed"
   | "deployment.queued"
   | "deployment.ready"
   | "deployment.failed";

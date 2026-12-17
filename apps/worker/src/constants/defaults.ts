@@ -6,6 +6,8 @@ export const DEFAULT_ROLLOUT_TIMEOUT_MS = 180_000;
 
 /** How often a rollout is observed (and the lease renewed) while waiting. */
 export const ROLLOUT_POLL_INTERVAL_MS = 2_000;
+/** How long a build waits before checking again while another deployment of its app runs. */
+export const BUILD_BUSY_RETRY_MS = 5_000;
 /** Pause after an unexpected loop error (e.g. DB unreachable) before trying again. */
 export const LOOP_ERROR_BACKOFF_MS = 5_000;
 

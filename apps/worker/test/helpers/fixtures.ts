@@ -1,8 +1,10 @@
 import { pino } from "pino";
+import type { BuildDeployContext } from "../../src/types/build.types.js";
 import type { DeploymentContext } from "../../src/types/deployment.types.js";
 import type {
   DeleteApplicationJob,
   DeleteProjectJob,
+  DeployBuildJob,
   DeployJob,
 } from "../../src/types/job.types.js";
 import type {
@@ -20,8 +22,13 @@ export const PROJECT_ID = "0197a000-0000-7000-8000-00000000a001";
 export const APPLICATION_ID = "0197a000-0000-7000-8000-00000000b001";
 export const NAMESPACE = "mp-0197a0000000";
 
+export const BUILD_ID = "0197a000-0000-7000-8000-00000000c001";
+export const COMMIT_SHA = "a".repeat(40);
+export const DIGEST = `sha256:${"b".repeat(64)}`;
+
 const jobBase = {
   id: "0197a000-0000-7000-8000-00000000f001",
+  buildId: null,
   attemptCount: 1,
   maxAttempts: 5,
   lastErrorCode: null,
@@ -58,6 +65,7 @@ export function makeJob(overrides: Partial<DeployJob> = {}): DeployJob {
   return {
     id: "0197a000-0000-7000-8000-00000000f001",
     kind: "DEPLOY",
+    buildId: null,
     projectId: null,
     applicationId: null,
     namespace: null,
@@ -66,6 +74,35 @@ export function makeJob(overrides: Partial<DeployJob> = {}): DeployJob {
     maxAttempts: 5,
     lastErrorCode: null,
     lockedBy: "worker-test",
+    ...overrides,
+  };
+}
+
+export function makeBuildJob(overrides: Partial<DeployBuildJob> = {}): DeployBuildJob {
+  return {
+    ...jobBase,
+    kind: "DEPLOY_BUILD",
+    deploymentId: null,
+    buildId: BUILD_ID,
+    projectId: PROJECT_ID,
+    applicationId: APPLICATION_ID,
+    namespace: null,
+    ...overrides,
+  };
+}
+
+export function makeBuildContext(overrides: Partial<BuildDeployContext> = {}): BuildDeployContext {
+  return {
+    buildId: BUILD_ID,
+    status: "SUCCEEDED",
+    commitSha: COMMIT_SHA,
+    deploymentId: null,
+    deployErrorCode: null,
+    applicationId: APPLICATION_ID,
+    applicationStatus: "RUNNING",
+    sourceType: "GITHUB",
+    imageReference: "ghcr.io/octo/app",
+    newerBuildDeployed: false,
     ...overrides,
   };
 }

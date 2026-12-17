@@ -11,4 +11,6 @@ export interface WorkerConfig {
   leaseMs: number;
   /** Per-attempt cap on waiting for a rollout to become ready. */
   rolloutTimeoutMs: number;
+  /** Registry GitHub builds push to (REGISTRY_URL, default https://ghcr.io); read anonymously. */
+  registryUrl: string;
 }

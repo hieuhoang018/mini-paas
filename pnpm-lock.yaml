@@ -301,6 +301,9 @@ importers:
       '@minipaas/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@minipaas/github':
+        specifier: workspace:*
+        version: link:../../packages/github
       '@minipaas/kubernetes':
         specifier: workspace:*
         version: link:../../packages/kubernetes

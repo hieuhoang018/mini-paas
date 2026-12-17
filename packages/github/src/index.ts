@@ -3,7 +3,7 @@
 export { createAppJwt, loadAppPrivateKey } from "./auth/app-jwt.js";
 export { createGithubAppClient } from "./client/github-app.client.js";
 export type { GithubAppClientOptions } from "./client/github-app.client.js";
-export { DEFAULT_WORKFLOW_PATH } from "./constants/github.constants.js";
+export { DEFAULT_REGISTRY_URL, DEFAULT_WORKFLOW_PATH } from "./constants/github.constants.js";
 export { GithubApiError } from "./errors/github-api.error.js";
 export type { GithubApiErrorCode } from "./errors/github-api.error.js";
 export { GithubConfigError } from "./errors/github-config.error.js";
@@ -41,6 +41,7 @@ export {
   isDigest,
   isRepositoryFullName,
 } from "./utils/names.js";
+export { parseRegistryUrl, repositoryOnRegistry } from "./utils/registry-url.js";
 export { toBuildStatus } from "./webhooks/build-status.js";
 export {
   parseInstallationEvent,

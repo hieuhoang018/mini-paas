@@ -1,12 +1,22 @@
 import type { Logger } from "pino";
+import type { ImageDigestResolver } from "@minipaas/github";
+import type { BuildRepository } from "../repositories/build.repository.js";
 import type { DeletionRepository } from "../repositories/deletion.repository.js";
 import type { DeploymentRepository } from "../repositories/deployment.repository.js";
 import type { JobRepository } from "../repositories/job.repository.js";
-import type { ClaimedJob, DeleteJob, DeployJob } from "./job.types.js";
+import type { ClaimedJob, DeleteJob, DeployBuildJob, DeployJob } from "./job.types.js";
 import type { KubernetesGateway } from "./kubernetes.types.js";
 
 export type ProcessOutcome =
-  "ready" | "deleted" | "failed" | "retry-scheduled" | "skipped" | "released" | "lease-lost";
+  | "ready"
+  | "deleted"
+  | "deploy-queued"
+  | "postponed"
+  | "failed"
+  | "retry-scheduled"
+  | "skipped"
+  | "released"
+  | "lease-lost";
 
 /** Runs one attempt of a claimed job. Throws only if a final DB write fails. */
 export interface Processor<J extends ClaimedJob = ClaimedJob> {
@@ -16,6 +26,7 @@ export interface Processor<J extends ClaimedJob = ClaimedJob> {
 export type JobProcessor = Processor<ClaimedJob>;
 export type DeployProcessor = Processor<DeployJob>;
 export type DeletionProcessor = Processor<DeleteJob>;
+export type BuildDeployProcessor = Processor<DeployBuildJob>;
 
 /** Shared by every processor: retries, lease, clock. */
 export interface AttemptDeps {
@@ -37,6 +48,13 @@ export interface DeploymentProcessorDeps extends AttemptDeps {
 export interface DeletionProcessorDeps extends AttemptDeps {
   deletions: DeletionRepository;
   gateway: KubernetesGateway;
+}
+
+export interface BuildDeployProcessorDeps extends AttemptDeps {
+  builds: BuildRepository;
+  registry: ImageDigestResolver;
+  /** Wait before checking again while another deployment of the app is in progress. */
+  busyRetryMs: number;
 }
 
 export interface WorkerLoopDeps {

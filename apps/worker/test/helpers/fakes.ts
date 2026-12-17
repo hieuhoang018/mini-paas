@@ -1,8 +1,14 @@
 import type { AppResources } from "@minipaas/kubernetes";
 import { LeaseLostError } from "../../src/errors/lease-lost.error.js";
+import type { BuildRepository, QueueBuildInput } from "../../src/repositories/build.repository.js";
 import type { DeletionRepository } from "../../src/repositories/deletion.repository.js";
 import type { DeploymentRepository } from "../../src/repositories/deployment.repository.js";
 import type { JobRepository } from "../../src/repositories/job.repository.js";
+import type {
+  BuildDeployContext,
+  BuildDeployErrorCode,
+  QueueBuildResult,
+} from "../../src/types/build.types.js";
 import type { DeploymentContext } from "../../src/types/deployment.types.js";
 import type { DeploymentFailure } from "../../src/types/failure.types.js";
 import type {
@@ -18,7 +24,7 @@ type JobEvent =
   | { type: "renew" }
   | { type: "complete" }
   | { type: "retry"; nextAttemptAt: Date; errorCode: string }
-  | { type: "release" }
+  | { type: "release"; nextAttemptAt?: Date }
   | { type: "fail"; errorCode: string };
 
 export class FakeJobRepository implements JobRepository {
@@ -44,9 +50,9 @@ export class FakeJobRepository implements JobRepository {
     this.fence(job);
     this.events.push({ type: "retry", nextAttemptAt, errorCode });
   }
-  async release(job: ClaimedJob): Promise<void> {
+  async release(job: ClaimedJob, nextAttemptAt?: Date): Promise<void> {
     this.fence(job);
-    this.events.push({ type: "release" });
+    this.events.push(nextAttemptAt ? { type: "release", nextAttemptAt } : { type: "release" });
   }
   async fail(job: ClaimedJob, errorCode: string): Promise<void> {
     this.fence(job);
@@ -101,6 +107,33 @@ export class FakeDeletionRepository implements DeletionRepository {
   async markFailed(job: DeleteJob, failure: { code: string }): Promise<void> {
     await this.jobs.renewLease(job);
     this.failedWith = failure.code;
+  }
+}
+
+export class FakeBuildRepository implements BuildRepository {
+  readonly queued: QueueBuildInput[] = [];
+  notDeployed: BuildDeployErrorCode | undefined;
+  /** What queueDeployment answers; "queued" by default. */
+  queueResult: QueueBuildResult = { status: "queued", deploymentId: "dep-1" };
+  loadError: unknown;
+
+  constructor(
+    public context: BuildDeployContext | null,
+    private readonly jobs: FakeJobRepository,
+  ) {}
+
+  async loadContext(): Promise<BuildDeployContext | null> {
+    if (this.loadError) throw this.loadError;
+    return this.context;
+  }
+  async queueDeployment(job: ClaimedJob, input: QueueBuildInput): Promise<QueueBuildResult> {
+    await this.jobs.renewLease(job);
+    if (this.queueResult.status === "queued") this.queued.push(input);
+    return this.queueResult;
+  }
+  async markNotDeployed(job: ClaimedJob, code: BuildDeployErrorCode): Promise<void> {
+    await this.jobs.renewLease(job);
+    this.notDeployed = code;
   }
 }
 

@@ -153,7 +153,7 @@ back), which isn't saved as the app's image; anything else is `400 GITHUB_APP_IM
 
 Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `READY` | `FAILED`
 (with `error.code` and a safe `error.message`). A deployment also has `trigger` (`MANUAL`, or
-`GITHUB_BUILD` once GitHub builds exist) and `commitSha` (null for image apps). The [worker](worker.md) does the actual
+`GITHUB_BUILD` for a deployed build) and `commitSha` (null for image apps). The [worker](worker.md) does the actual
 deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
 
 ### Logs
@@ -254,12 +254,16 @@ Who did what, newest first, paginated like deployment history:
 }
 ```
 
-| Action                                                         | Recorded by            |
-| -------------------------------------------------------------- | ---------------------- |
-| `project.created`, `application.created`, `deployment.queued`  | API (your user)        |
-| `project.deletion_requested`, `application.deletion_requested` | API (your user)        |
-| `deployment.ready`, `deployment.failed`                        | worker (`actor: null`) |
-| `application.deleted`, `project.deleted`, `*.deletion_failed`  | worker (`actor: null`) |
+| Action                                                         | Recorded by                         |
+| -------------------------------------------------------------- | ----------------------------------- |
+| `project.created`, `application.created`, `deployment.queued`  | API (your user)                     |
+| `project.deletion_requested`, `application.deletion_requested` | API (your user)                     |
+| `github.installation_linked`                                   | API (your user)                     |
+| `github.installation_removed`, `_suspended`, `_unsuspended`    | API, from a webhook (`actor: null`) |
+| `build.succeeded`, `build.failed`, `build.cancelled`           | API, from a webhook (`actor: null`) |
+| `deployment.ready`, `deployment.failed`                        | worker (`actor: null`)              |
+| `deployment.queued` for a build, `build.not_deployed`          | worker (`actor: null`)              |
+| `application.deleted`, `project.deleted`, `*.deletion_failed`  | worker (`actor: null`)              |
 
 An event is written in the same transaction as the change it records, so a failed request
 leaves no event. Events are kept after their project or app is deleted, but can only be

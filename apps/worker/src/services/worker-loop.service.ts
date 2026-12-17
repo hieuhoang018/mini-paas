@@ -18,7 +18,7 @@ export function createWorkerLoop(deps: WorkerLoopDeps) {
             continue;
           }
           const outcome = await deps.processor.process(job, signal);
-          deps.logger.info({ jobId: job.id, deploymentId: job.deploymentId, outcome }, "job done");
+          deps.logger.info({ jobId: job.id, kind: job.kind, outcome }, "job done");
         } catch (err) {
           // E.g. the DB is unreachable. A held job's lease expires and it is reclaimed later.
           deps.logger.error({ err }, "worker loop error");

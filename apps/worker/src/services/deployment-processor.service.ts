@@ -12,6 +12,7 @@ import type {
 } from "../types/processor.types.js";
 import type { RolloutVerdict } from "../types/rollout.types.js";
 import { sleep as defaultSleep } from "../utils/sleep.js";
+import { classifyError } from "./error-classifier.service.js";
 import { attemptsExhausted, gaveUpFailure, runJobAttempt } from "./job-attempt.service.js";
 import { evaluateRollout, rolloutTimeoutFailure } from "./rollout.service.js";
 
@@ -103,13 +104,13 @@ export function createDeploymentProcessor(deps: DeploymentProcessorDeps): Deploy
         deploymentId: job.deploymentId,
         attempt: job.attemptCount,
       });
-      return runJobAttempt(
-        deps,
+      return runJobAttempt(deps, {
         job,
         log,
-        () => attempt(job, signal, log),
-        (failure) => deps.deployments.markFailed(job, failure),
-      );
+        attempt: () => attempt(job, signal, log),
+        recordFailure: (failure) => deps.deployments.markFailed(job, failure),
+        classify: classifyError,
+      });
     },
   };
 }

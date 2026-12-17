@@ -1,4 +1,6 @@
 import { DeploymentErrorCode, type PrismaClient } from "@minipaas/db";
+import { BUILD_DEPLOY_ERROR_CODES } from "../constants/build-error-codes.js";
+import type { JobErrorCode } from "../types/failure.types.js";
 import type { ClaimedJob } from "../types/job.types.js";
 import { updateFencedJob } from "./job-fence.js";
 
@@ -14,21 +16,21 @@ export interface JobRepository {
   /** Marks the job DONE without touching the deployment (duplicate delivery). */
   complete(job: ClaimedJob): Promise<void>;
   /** Unlocks the job so it can be claimed again at `nextAttemptAt`. */
-  scheduleRetry(
-    job: ClaimedJob,
-    nextAttemptAt: Date,
-    errorCode: DeploymentErrorCode,
-  ): Promise<void>;
-  /** Unlocks the job immediately without using up the attempt (worker shutdown). */
-  release(job: ClaimedJob): Promise<void>;
+  scheduleRetry(job: ClaimedJob, nextAttemptAt: Date, errorCode: JobErrorCode): Promise<void>;
+  /**
+   * Unlocks the job without using up the attempt: immediately (worker shutdown), or at
+   * `nextAttemptAt` when it has to wait for something else (a deployment in progress).
+   */
+  release(job: ClaimedJob, nextAttemptAt?: Date): Promise<void>;
   /** Marks the job FAILED without touching anything else. */
-  fail(job: ClaimedJob, errorCode: DeploymentErrorCode): Promise<void>;
+  fail(job: ClaimedJob, errorCode: JobErrorCode): Promise<void>;
 }
 
 interface ClaimedRow {
   id: string;
   kind: ClaimedJob["kind"];
   deploymentId: string | null;
+  buildId: string | null;
   projectId: string | null;
   applicationId: string | null;
   namespace: string | null;
@@ -37,7 +39,10 @@ interface ClaimedRow {
   lastErrorCode: string | null;
 }
 
-const KNOWN_ERROR_CODES = new Set<string>(Object.values(DeploymentErrorCode));
+const KNOWN_ERROR_CODES = new Set<string>([
+  ...Object.values(DeploymentErrorCode),
+  ...BUILD_DEPLOY_ERROR_CODES,
+]);
 
 export function createJobRepository(prisma: PrismaClient): JobRepository {
   const leaseUntil = (leaseMs: number) => new Date(Date.now() + leaseMs);
@@ -62,6 +67,7 @@ export function createJobRepository(prisma: PrismaClient): JobRepository {
         RETURNING id,
                   kind::text AS kind,
                   deployment_id AS "deploymentId",
+                  build_id AS "buildId",
                   project_id AS "projectId",
                   application_id AS "applicationId",
                   namespace,
@@ -73,7 +79,7 @@ export function createJobRepository(prisma: PrismaClient): JobRepository {
       if (!row) return null;
       const lastErrorCode =
         row.lastErrorCode && KNOWN_ERROR_CODES.has(row.lastErrorCode)
-          ? (row.lastErrorCode as DeploymentErrorCode)
+          ? (row.lastErrorCode as JobErrorCode)
           : null;
       return { ...row, lastErrorCode, lockedBy: workerId };
     },
@@ -92,12 +98,12 @@ export function createJobRepository(prisma: PrismaClient): JobRepository {
         lastErrorCode: errorCode,
       }),
 
-    release: (job) =>
+    release: (job, nextAttemptAt = new Date()) =>
       updateFencedJob(prisma, job, {
         status: "PENDING",
         lockedBy: null,
         lockedUntil: null,
-        nextAttemptAt: new Date(),
+        nextAttemptAt,
         attemptCount: { decrement: 1 },
       }),
 

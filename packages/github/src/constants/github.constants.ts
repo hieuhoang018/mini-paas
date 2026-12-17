@@ -16,3 +16,5 @@ export const MAX_REPOSITORY_PAGES = 10;
 export const DEFAULT_WORKFLOW_PATH = ".github/workflows/minipaas.yml";
 /** Commit titles are cut to this many characters. */
 export const COMMIT_TITLE_MAX = 200;
+/** Registry the workflow template pushes to. */
+export const DEFAULT_REGISTRY_URL = "https://ghcr.io";

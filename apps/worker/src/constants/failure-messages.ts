@@ -14,6 +14,7 @@ export const FAILURE_MESSAGES = {
     "A Kubernetes object with this app's name already exists and isn't managed by MiniPaaS.",
   forbidden: "The worker isn't allowed to change the cluster.",
   clusterUnavailable: "The Kubernetes API is temporarily unavailable.",
+  registryUnavailable: "The image registry could not be reached.",
   unexpected: "An unexpected error occurred while deploying.",
   gaveUp: (attempts: number) => `Gave up after ${attempts} attempts.`,
 } as const;

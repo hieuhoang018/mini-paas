@@ -14,6 +14,7 @@
   "dependencies": {
     "@kubernetes/client-node": "^2.0.2",
     "@minipaas/db": "workspace:*",
+    "@minipaas/github": "workspace:*",
     "@minipaas/kubernetes": "workspace:*",
     "pino": "^10.4.0"
   },

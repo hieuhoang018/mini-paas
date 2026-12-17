@@ -5,6 +5,7 @@ import type {
   DeletionProcessorDeps,
   ProcessOutcome,
 } from "../types/processor.types.js";
+import { classifyError } from "./error-classifier.service.js";
 import { attemptsExhausted, gaveUpFailure, runJobAttempt } from "./job-attempt.service.js";
 
 /**
@@ -41,13 +42,13 @@ export function createDeletionProcessor(deps: DeletionProcessorDeps): DeletionPr
         applicationId: job.applicationId,
         attempt: job.attemptCount,
       });
-      return runJobAttempt(
-        deps,
+      return runJobAttempt(deps, {
         job,
         log,
-        () => attempt(job, log),
-        (failure) => deps.deletions.markFailed(job, failure),
-      );
+        attempt: () => attempt(job, log),
+        recordFailure: (failure) => deps.deletions.markFailed(job, failure),
+        classify: classifyError,
+      });
     },
   };
 }

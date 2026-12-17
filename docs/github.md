@@ -4,10 +4,10 @@ MiniPaaS can deploy an app from a GitHub repository. MiniPaaS never builds code 
 repository's own GitHub Actions workflow builds an image and pushes it to GHCR, and MiniPaaS
 deploys that image when a verified webhook says the build passed.
 
-> **Status (M3, in progress):** connecting GitHub, creating apps from a repository, and
-> receiving build webhooks work. Deploying the builds, the dashboard screens, and the workflow
-> template come in the next steps; this page grows with them. Until the deploy step lands,
-> the worker fails the deploy jobs that successful builds create.
+> **Status (M3, in progress):** connecting GitHub, creating apps from a repository,
+> receiving build webhooks, and deploying successful builds work through the API. The
+> dashboard screens and the workflow template come in the next steps; this page grows with
+> them.
 
 ## What you need
 
@@ -96,6 +96,12 @@ and commits from forks are ignored, even on a branch with the same name.
 A build only moves forward. A finished build never changes, so a late, out-of-order, or
 replayed event can't undo a result. A successful build queues exactly one deploy; a failed or
 cancelled build never deploys, and the running version keeps serving.
+
+The [worker](worker.md#what-a-build-deploy-does) then looks up the image the workflow pushed
+for the commit (`ghcr.io/<owner>/<repo>:<full commit sha>`), deploys it pinned to its digest,
+and records why if it can't, for example `IMAGE_NOT_PUBLIC` until you make the GHCR package
+public. If two builds finish close together, they deploy one after the other, and an older
+build is never deployed over a newer one.
 
 Uninstalling the App or suspending it stops builds for its apps. Renaming a repository
 updates its apps, including their image path.

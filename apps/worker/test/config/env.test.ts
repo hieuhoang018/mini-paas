@@ -14,7 +14,17 @@ describe("loadConfig", () => {
       pollIntervalMs: 2_000,
       leaseMs: 30_000,
       rolloutTimeoutMs: 180_000,
+      registryUrl: "https://ghcr.io",
     });
+  });
+
+  it("reads REGISTRY_URL as an origin and rejects paths", () => {
+    expect(loadConfig({ ...base, REGISTRY_URL: "http://127.0.0.1:5000/" }, id).registryUrl).toBe(
+      "http://127.0.0.1:5000",
+    );
+    expect(() => loadConfig({ ...base, REGISTRY_URL: "https://ghcr.io/v2" }, id)).toThrow(
+      /REGISTRY_URL/,
+    );
   });
 
   it("requires DATABASE_URL", () => {

@@ -2,8 +2,9 @@
 
 `apps/worker` does every change to the cluster. It polls PostgreSQL for jobs the API
 created: **deploy** jobs (apply the app's Kubernetes objects, wait for the rollout, record
-the result) and **delete** jobs (remove an app's or project's objects, then its record). The
-API never writes to the cluster.
+the result), **build deploy** jobs (turn a successful GitHub build into a deploy job), and
+**delete** jobs (remove an app's or project's objects, then its record). The API never
+writes to the cluster.
 
 ## Running locally
 
@@ -36,6 +37,36 @@ A failed update never takes down the previous revision: the old pod keeps servin
 a new one is ready. In that case the app stays `RUNNING` and the failed deployment shows in
 its history.
 
+## What a build deploy does
+
+A successful GitHub build (see [github.md](github.md#builds)) creates a build deploy job. The
+worker:
+
+1. **Checks** the build still needs deploying: skips it if the app is being deleted, and
+   records it as `SUPERSEDED` if a newer build of the app was already deployed ("newer" means
+   GitHub reported it later).
+2. **Resolves** the image `ghcr.io/<owner>/<repo>:<commit sha>` to its digest with an
+   anonymous registry request, so the image must be public.
+3. **Queues** a normal deployment of `ghcr.io/<owner>/<repo>@sha256:…` with the app's current
+   settings (`trigger: GITHUB_BUILD`, the commit), which the steps above then roll out. The
+   digest never changes, so a re-pushed tag can't change what was deployed.
+
+If the app already has a deployment queued or rolling out, the job waits and checks again
+every 5 seconds, without using up an attempt. All checks are repeated under the app's
+database lock, so two builds finishing together queue one deployment at a time.
+
+When a build can't be deployed, the reason is saved on the build and the running version
+keeps serving:
+
+| Code                   | Meaning                                                     | Retried |
+| ---------------------- | ----------------------------------------------------------- | ------- |
+| `IMAGE_NOT_FOUND`      | No image is tagged with the commit (check the workflow)     | no      |
+| `IMAGE_NOT_PUBLIC`     | The package is private (or missing); make it public on GHCR | no      |
+| `INVALID_IMAGE`        | The app's image path isn't valid on the configured registry | no      |
+| `SUPERSEDED`           | A newer build was already deployed                          | no      |
+| `REGISTRY_UNAVAILABLE` | The registry couldn't be reached                            | yes     |
+| `INTERNAL_ERROR`       | Anything unexpected                                         | yes     |
+
 ## What a deletion does
 
 - **App:** deletes its Ingress (so traffic stops first), Service, and Deployment, then the
@@ -53,7 +84,8 @@ just finishes the job. Delete jobs use the same claim, lease, and retry rules as
 ## Audit trail
 
 The worker records the outcome of each job as an audit event, in the same transaction as
-the status change: `deployment.ready`, `deployment.failed` (with the error code),
+the status change: `deployment.queued` (for a build), `deployment.ready`,
+`deployment.failed` (with the error code), `build.not_deployed` (with the reason),
 `application.deleted`, `project.deleted`, and `*.deletion_failed`. These events have no
 user (`actor: null`). See [api.md](api.md#audit-events).
 
@@ -80,15 +112,16 @@ crashed worker's late writes are rejected because every write checks the lease h
 
 Read from the root `.env`:
 
-| Variable                    | Default        | Purpose                                        |
-| --------------------------- | -------------- | ---------------------------------------------- |
-| `DATABASE_URL`              | (required)     | PostgreSQL                                     |
-| `KUBE_CONTEXT`              | `k3d-minipaas` | kubectl context; the worker never uses another |
-| `WORKER_POLL_INTERVAL_MS`   | `2000`         | Wait between polls when the queue is empty     |
-| `WORKER_LEASE_MS`           | `30000`        | Lease length (at least 6000)                   |
-| `WORKER_ROLLOUT_TIMEOUT_MS` | `180000`       | Max wait for one rollout attempt               |
-| `WORKER_ID`                 | host-pid-rand  | Name recorded on claimed jobs                  |
-| `LOG_LEVEL`                 | `info`         | Log level                                      |
+| Variable                    | Default           | Purpose                                        |
+| --------------------------- | ----------------- | ---------------------------------------------- |
+| `DATABASE_URL`              | (required)        | PostgreSQL                                     |
+| `KUBE_CONTEXT`              | `k3d-minipaas`    | kubectl context; the worker never uses another |
+| `WORKER_POLL_INTERVAL_MS`   | `2000`            | Wait between polls when the queue is empty     |
+| `WORKER_LEASE_MS`           | `30000`           | Lease length (at least 6000)                   |
+| `WORKER_ROLLOUT_TIMEOUT_MS` | `180000`          | Max wait for one rollout attempt               |
+| `WORKER_ID`                 | host-pid-rand     | Name recorded on claimed jobs                  |
+| `REGISTRY_URL`              | `https://ghcr.io` | Registry GitHub builds push to (same as API)   |
+| `LOG_LEVEL`                 | `info`            | Log level                                      |
 
 ## Current limits
 

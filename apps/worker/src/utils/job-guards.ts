@@ -3,6 +3,7 @@ import type {
   DeleteApplicationJob,
   DeleteJob,
   DeleteProjectJob,
+  DeployBuildJob,
   DeployJob,
 } from "../types/job.types.js";
 
@@ -10,6 +11,9 @@ import type {
 
 export const isDeployJob = (job: ClaimedJob): job is DeployJob =>
   job.kind === "DEPLOY" && job.deploymentId !== null;
+
+export const isDeployBuildJob = (job: ClaimedJob): job is DeployBuildJob =>
+  job.kind === "DEPLOY_BUILD" && job.buildId !== null;
 
 export const isDeleteApplicationJob = (job: ClaimedJob): job is DeleteApplicationJob =>
   job.kind === "DELETE_APPLICATION" &&

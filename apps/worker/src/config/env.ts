@@ -1,3 +1,4 @@
+import { parseRegistryUrl } from "@minipaas/github";
 import {
   DEFAULT_KUBE_CONTEXT,
   DEFAULT_LEASE_MS,
@@ -40,5 +41,6 @@ export function loadConfig(
       DEFAULT_ROLLOUT_TIMEOUT_MS,
       "WORKER_ROLLOUT_TIMEOUT_MS",
     ),
+    registryUrl: parseRegistryUrl(env.REGISTRY_URL),
   };
 }
