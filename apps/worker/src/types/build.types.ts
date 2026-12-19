@@ -1,22 +1,7 @@
 import type { ApplicationSource, ApplicationStatus, BuildStatus } from "@minipaas/db";
 
-/**
- * Why a successful build was not deployed. Stored on the build (`deploy_error_code`) and
- * safe to show:
- * - IMAGE_NOT_FOUND: the registry has no image tagged with the commit.
- * - IMAGE_NOT_PUBLIC: anonymous pulls are refused (private or missing package).
- * - INVALID_IMAGE: the app's image repository isn't a valid name on the configured registry.
- * - REGISTRY_UNAVAILABLE: the registry couldn't be reached on any attempt.
- * - SUPERSEDED: a newer build of the app was already deployed.
- * - INTERNAL_ERROR: anything else, after the job's attempts ran out.
- */
-export type BuildDeployErrorCode =
-  | "IMAGE_NOT_FOUND"
-  | "IMAGE_NOT_PUBLIC"
-  | "INVALID_IMAGE"
-  | "REGISTRY_UNAVAILABLE"
-  | "SUPERSEDED"
-  | "INTERNAL_ERROR";
+/** Why a successful build was not deployed; stored on the build. Shared with the API. */
+export type { BuildDeployErrorCode } from "@minipaas/contracts";
 
 /** What the worker reads to decide whether, and what, to deploy for one build. */
 export interface BuildDeployContext {

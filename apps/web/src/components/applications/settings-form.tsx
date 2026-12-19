@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isApiError } from "@/lib/api/api-error";
 import { deploy, type DeployInput } from "@/lib/api/deployments";
+import { redeployImage } from "@/lib/format/source";
 import { ErrorNotice } from "../ui/error-notice";
 import { Field } from "../ui/field";
 import { useToast } from "../ui/toast";
@@ -43,8 +44,14 @@ export function changedSettings(app: ApplicationDto, v: Values): DeployInput {
 }
 
 /** Settings apply through a deploy: saving starts a deployment with the new values. */
-export function SettingsForm({ app, locked }: { app: ApplicationDto; locked?: string }) {
+export function SettingsForm({ app, locked: lockedBy }: { app: ApplicationDto; locked?: string }) {
   const router = useRouter();
+  // A GitHub app's image comes from builds: saving redeploys its current pinned image.
+  const github = app.source.type === "GITHUB";
+  const pinned = redeployImage(app);
+  const locked =
+    lockedBy ??
+    (github && !pinned ? "Settings can be changed once a build is deployed." : undefined);
   const toast = useToast();
   const [values, setValues] = useState<Values>(() => valuesOf(app));
   const [errors, setErrors] = useState<Errors>({});
@@ -62,7 +69,7 @@ export function SettingsForm({ app, locked }: { app: ApplicationDto; locked?: st
     setErrors({});
     setError(null);
     try {
-      await deploy(app.id, changes);
+      await deploy(app.id, github && pinned ? { ...changes, image: pinned } : changes);
       toast.ok("Saved. Deployment queued", app.slug);
       router.push(`/apps/${app.id}`);
       router.refresh();
@@ -99,16 +106,27 @@ export function SettingsForm({ app, locked }: { app: ApplicationDto; locked?: st
             readOnly
             hint="Names can't be changed."
           />
-          <Field
-            label="Image"
-            name="image"
-            mono
-            value={values.image}
-            onChange={set("image")}
-            error={errors.image}
-            hint="A public image reference."
-            spellCheck={false}
-          />
+          {github ? (
+            <Field
+              label="Image"
+              name="image"
+              mono
+              value={app.image}
+              readOnly
+              hint="Builds publish this repository; each deploy pins a digest."
+            />
+          ) : (
+            <Field
+              label="Image"
+              name="image"
+              mono
+              value={values.image}
+              onChange={set("image")}
+              error={errors.image}
+              hint="A public image reference."
+              spellCheck={false}
+            />
+          )}
           <Field
             label="Container port"
             name="containerPort"

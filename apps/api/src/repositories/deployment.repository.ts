@@ -4,7 +4,13 @@ import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
 import { toPage } from "../utils/to-page.js";
 
-export type DeploymentWithJob = Deployment & { job: Job | null };
+export type DeploymentBuildSummary = {
+  id: string;
+  commitMessage: string | null;
+  runUrl: string | null;
+};
+export type DeploymentWithBuild = Deployment & { build: DeploymentBuildSummary | null };
+export type DeploymentWithJob = DeploymentWithBuild & { job: Job | null };
 
 export interface QueueDeploymentInput {
   applicationId: string;
@@ -25,7 +31,7 @@ export interface DeploymentRepository {
    * as the app's desired settings, marks the app DEPLOYING, and creates Deployment + Job.
    */
   queue(input: QueueDeploymentInput): Promise<DeploymentWithJob>;
-  listByApplication(applicationId: string, page: PageRequest): Promise<Page<Deployment>>;
+  listByApplication(applicationId: string, page: PageRequest): Promise<Page<DeploymentWithBuild>>;
   /** Null when the deployment doesn't exist or belongs to someone else. */
   findByIdForOwner(id: string, ownerId: string): Promise<DeploymentWithJob | null>;
   /** The commit of the app's newest deployment of exactly this image, if any. */
@@ -34,6 +40,7 @@ export interface DeploymentRepository {
 
 const ACTIVE_STATUSES = ["QUEUED", "APPLYING"] as const;
 const NEWEST_FIRST = [{ createdAt: "desc" as const }, { id: "desc" as const }];
+const withBuild = { build: { select: { id: true, commitMessage: true, runUrl: true } } };
 
 export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepository {
   return {
@@ -66,7 +73,7 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
 
         const deployment = await tx.deployment.create({
           data: { applicationId, requestedById, ...config, commitSha, job: { create: {} } },
-          include: { job: true },
+          include: { job: true, ...withBuild },
         });
         await recordAuditEvent(tx, {
           action: "deployment.queued",
@@ -83,6 +90,7 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
       const rows = await prisma.deployment.findMany({
         where: { applicationId },
         orderBy: NEWEST_FIRST,
+        include: withBuild,
         take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
@@ -92,7 +100,7 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
     findByIdForOwner: (id, ownerId) =>
       prisma.deployment.findFirst({
         where: { id, application: { project: { ownerId } } },
-        include: { job: true },
+        include: { job: true, ...withBuild },
       }),
 
     async findCommitForImage(applicationId, image) {

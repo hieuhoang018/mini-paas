@@ -1,7 +1,8 @@
 import type { Deployment } from "@minipaas/db";
+import type { DeploymentWithBuild } from "../repositories/deployment.repository.js";
 import type { DeploymentDto, QueuedDeploymentDto } from "@minipaas/contracts";
 
-export function toDeploymentDto(deployment: Deployment): DeploymentDto {
+export function toDeploymentDto(deployment: DeploymentWithBuild): DeploymentDto {
   return {
     id: deployment.id,
     applicationId: deployment.applicationId,
@@ -16,6 +17,13 @@ export function toDeploymentDto(deployment: Deployment): DeploymentDto {
       : null,
     trigger: deployment.trigger,
     commitSha: deployment.commitSha,
+    build: deployment.build
+      ? {
+          id: deployment.build.id,
+          commitMessage: deployment.build.commitMessage,
+          runUrl: deployment.build.runUrl,
+        }
+      : null,
     requestedById: deployment.requestedById,
     createdAt: deployment.createdAt.toISOString(),
     startedAt: deployment.startedAt?.toISOString() ?? null,

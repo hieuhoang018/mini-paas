@@ -81,3 +81,31 @@ describe("DeployTable", () => {
     expect(screen.getByRole("button", { name: "Roll back to this" })).toBeDisabled();
   });
 });
+
+describe("DeployTable for builds", () => {
+  it("shows the commit, the trigger, and a shortened digest", () => {
+    const built = makeDeployment({
+      id: "00000000-0000-7000-8000-000000dddddd",
+      image: `ghcr.io/octo/hello@sha256:${"c".repeat(64)}`,
+      trigger: "GITHUB_BUILD",
+      commitSha: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+      build: { id: "b1", commitMessage: "Add health endpoint", runUrl: null },
+    });
+    renderWithShell(
+      <DeployTable
+        applicationId={APP_ID}
+        firstPage={{ items: [built], nextCursor: null }}
+        locked={false}
+      />,
+    );
+    expect(screen.getByText("ghcr.io/octo/hello@sha256:cccccccccccc")).toHaveAttribute(
+      "title",
+      built.image,
+    );
+    expect(screen.getByText("1a2b3c4")).toBeInTheDocument();
+    expect(screen.getByText(/Add health endpoint/)).toBeInTheDocument();
+    expect(screen.getByText("GitHub build")).toBeInTheDocument();
+    expect(filterDeployments([built], "all", "1a2b3c")).toEqual([built]);
+    expect(filterDeployments([built], "all", "health")).toEqual([built]);
+  });
+});

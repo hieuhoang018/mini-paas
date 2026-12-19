@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { makeApp } from "../../helpers/fixtures";
+import { makeApp, makeGithubApp } from "../../helpers/fixtures";
 import { navigationMock } from "../../helpers/next-navigation";
 import { renderWithShell } from "../../helpers/render";
 
@@ -51,5 +51,30 @@ describe("SettingsForm", () => {
     await userEvent.type(screen.getByLabelText("Image"), "x");
     expect(screen.getByRole("button", { name: "Save and deploy" })).toBeDisabled();
     expect(screen.getByText("Wait for the current deployment to finish.")).toBeInTheDocument();
+  });
+});
+
+describe("SettingsForm for a GitHub app", () => {
+  it("shows the image read-only and redeploys the current pinned image with the changes", async () => {
+    vi.mocked(deploy).mockClear();
+    vi.mocked(deploy).mockResolvedValue({ deploymentId: "d2", status: "QUEUED" });
+    const app = makeGithubApp();
+    renderWithShell(<SettingsForm app={app} />);
+    expect(screen.getByLabelText("Image")).toHaveAttribute("readonly");
+
+    await userEvent.clear(screen.getByLabelText("Container port"));
+    await userEvent.type(screen.getByLabelText("Container port"), "8080");
+    await userEvent.click(screen.getByRole("button", { name: "Save and deploy" }));
+    expect(deploy).toHaveBeenCalledWith(app.id, {
+      containerPort: 8080,
+      image: app.latestDeployment!.image,
+    });
+  });
+
+  it("can't save before a build was deployed", () => {
+    renderWithShell(<SettingsForm app={makeGithubApp({ latestDeployment: null })} />);
+    expect(
+      screen.getByText("Settings can be changed once a build is deployed."),
+    ).toBeInTheDocument();
   });
 });

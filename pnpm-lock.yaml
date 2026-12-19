@@ -298,6 +298,9 @@ importers:
       '@kubernetes/client-node':
         specifier: ^2.0.2
         version: 2.0.2(bare-buffer@3.7.3)
+      '@minipaas/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@minipaas/db':
         specifier: workspace:*
         version: link:../../packages/db

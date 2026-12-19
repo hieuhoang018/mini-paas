@@ -1,9 +1,10 @@
-import type { Application, Deployment } from "@minipaas/db";
+import type { Application } from "@minipaas/db";
 import { BadRequestError } from "../errors/bad-request.error.js";
 import { NotFoundError } from "../errors/not-found.error.js";
 import type { ApplicationRepository } from "../repositories/application.repository.js";
 import type {
   DeploymentRepository,
+  DeploymentWithBuild,
   DeploymentWithJob,
 } from "../repositories/deployment.repository.js";
 import type { CreateDeploymentBody } from "../schemas/deployment.schemas.js";
@@ -18,7 +19,11 @@ export interface DeploymentService {
     applicationId: string,
     overrides: CreateDeploymentBody,
   ): Promise<DeploymentWithJob>;
-  list(user: CurrentUser, applicationId: string, page: PageRequest): Promise<Page<Deployment>>;
+  list(
+    user: CurrentUser,
+    applicationId: string,
+    page: PageRequest,
+  ): Promise<Page<DeploymentWithBuild>>;
   get(user: CurrentUser, deploymentId: string): Promise<DeploymentWithJob>;
 }
 

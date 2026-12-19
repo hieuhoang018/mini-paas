@@ -1,0 +1,16 @@
+.commit {
+  max-width: 420px;
+}
+
+.commit > span[title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reason {
+  color: var(--failed);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}

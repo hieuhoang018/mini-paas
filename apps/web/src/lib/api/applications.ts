@@ -6,9 +6,18 @@ export interface ResourcesInput {
   memoryMiB?: number;
 }
 
+/** Build from a repository: ids from the GitHub endpoints. Default branch if omitted. */
+export interface GithubSourceInput {
+  installationId: string;
+  repositoryId: string;
+  branch?: string;
+}
+
+/** Exactly one of `image` or `github`. */
 export interface CreateApplicationInput {
   name: string;
-  image: string;
+  image?: string;
+  github?: GithubSourceInput;
   containerPort: number;
   resources?: ResourcesInput;
   healthCheckPath?: string;

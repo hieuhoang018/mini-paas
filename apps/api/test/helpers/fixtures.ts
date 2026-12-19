@@ -1,4 +1,5 @@
-import type { Application, Deployment, Project } from "@minipaas/db";
+import type { Application, Build, Project } from "@minipaas/db";
+import type { DeploymentWithBuild } from "../../src/repositories/deployment.repository.js";
 import type { CurrentUser } from "../../src/types/user.types.js";
 
 export const ALICE: CurrentUser = {
@@ -54,7 +55,7 @@ export function makeApplication(overrides: Partial<Application> = {}): Applicati
   };
 }
 
-export function makeDeployment(overrides: Partial<Deployment> = {}): Deployment {
+export function makeDeployment(overrides: Partial<DeploymentWithBuild> = {}): DeploymentWithBuild {
   return {
     id: "0190a000-0000-7000-8000-0000000000d1",
     applicationId: makeApplication().id,
@@ -67,12 +68,36 @@ export function makeDeployment(overrides: Partial<Deployment> = {}): Deployment 
     healthCheckPath: null,
     trigger: "MANUAL",
     commitSha: null,
+    build: null,
     status: "QUEUED",
     errorCode: null,
     safeErrorMessage: null,
     startedAt: null,
     finishedAt: null,
     createdAt: NOW,
+    ...overrides,
+  };
+}
+
+export function makeBuild(overrides: Partial<Build> = {}): Build {
+  return {
+    id: "0190a000-0000-7000-8000-0000000000b1",
+    applicationId: makeApplication().id,
+    githubRunId: 9_000_000_001n,
+    runAttempt: 1,
+    commitSha: "a".repeat(40),
+    commitMessage: "Fix login",
+    branch: "main",
+    status: "SUCCEEDED",
+    conclusion: "success",
+    runUrl: "https://github.com/octo/app/actions/runs/9000000001",
+    imageDigest: `sha256:${"b".repeat(64)}`,
+    deployErrorCode: null,
+    deploymentId: "0190a000-0000-7000-8000-0000000000d1",
+    startedAt: NOW,
+    finishedAt: NOW,
+    createdAt: NOW,
+    updatedAt: NOW,
     ...overrides,
   };
 }

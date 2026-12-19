@@ -20,17 +20,20 @@ server runs, so a built dashboard can point at any API without rebuilding.
 
 ## Pages
 
-| Page                              | Shows                                                                                                                  |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `/`                               | Projects as a grid or list with app status summaries, a filter, and "Create project"                                   |
-| `/projects/:id`                   | The project's apps, its recent activity, and "Create application"                                                      |
-| `/projects/:id/settings`          | Name, slug, namespace, and delete (only once the project has no apps)                                                  |
-| `/projects/:id/apps/new`          | Four-step wizard: source (public image; GitHub comes later), image, settings, review, and optionally deploy right away |
-| `/apps/:id`                       | Live health (pods, restarts, reasons), latest deployment, source, and recent activity                                  |
-| `/apps/:id/deploys`               | Deploy history with status filter, search, older pages, and "Roll back to this"                                        |
-| `/apps/:id/deploys/:deploymentId` | Timeline, settings used, the failure code with a hint and "Retry", and this deployment's container logs                |
-| `/apps/:id/logs`                  | Recent output per pod: line count, previous container, search, follow or pause, copy, download                         |
-| `/apps/:id/settings`              | Image, port, health check, CPU and memory ("Save and deploy"), the generated URL, and delete                           |
+| Page                              | Shows                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `/`                               | Projects as a grid or list with app status summaries, a filter, and "Create project"                              |
+| `/projects/:id`                   | The project's apps, its recent activity, and "Create application"                                                 |
+| `/projects/:id/settings`          | Name, slug, namespace, and delete (only once the project has no apps)                                             |
+| `/projects/:id/apps/new`          | Four-step wizard: source (public image or GitHub repository), image or repository and branch, settings, review    |
+| `/apps/:id`                       | Live health (pods, restarts, reasons), latest deployment, source, and recent activity                             |
+| `/apps/:id/deploys`               | Deploy history with status filter, search, older pages, and "Roll back to this"                                   |
+| `/apps/:id/deploys/:deploymentId` | Timeline, settings used, the commit and digest for builds, the failure code with a hint and "Retry", and its logs |
+| `/apps/:id/builds`                | GitHub apps only: builds with status, commit, run link, and the deployment or why it wasn't deployed              |
+| `/apps/:id/logs`                  | Recent output per pod: line count, previous container, search, follow or pause, copy, download                    |
+| `/apps/:id/settings`              | Image, port, health check, CPU and memory ("Save and deploy"), GitHub source (read-only), the URL, and delete     |
+| `/github`                         | Linked GitHub accounts and their repositories, "Install GitHub App", and the App's permissions                    |
+| `/github/setup`                   | The GitHub App's setup URL: links the installation GitHub sends back, then confirms or explains why it couldn't   |
 
 The sidebar lists your projects and the current project's apps with status dots, shows
 whether the cluster is reachable (`GET /api/v1/cluster`, every 15s), and has the theme
@@ -43,9 +46,14 @@ Settings only change through a deploy, as in the API: "Save and deploy", "Retry"
 "Roll back" all start a new deployment with the chosen settings. Deleting asks you to type
 the slug.
 
+GitHub apps deploy their successful builds ([github.md](github.md)). Their Deploy button and
+"Save and deploy" redeploy the current pinned image (`…@sha256:…`); before the first build is
+deployed there is nothing to redeploy, so both wait. The repository, branch, and workflow
+can't be changed after creating the app.
+
 Not in the dashboard yet, because the platform doesn't support them: environment variables
-and secrets, custom domains, GitHub sources, usage metrics, renaming, quotas, users, and
-login.
+and secrets, custom domains, changing an app's GitHub repository or branch, usage metrics,
+renaming, quotas, users, and login.
 
 ## How it talks to the API
 

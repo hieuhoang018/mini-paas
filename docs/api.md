@@ -76,6 +76,7 @@ Every error has the same shape:
 | POST   | `/api/v1/applications/:applicationId/deployments`    | 202     |
 | GET    | `/api/v1/applications/:applicationId/deployments`    | 200     |
 | GET    | `/api/v1/deployments/:deploymentId`                  | 200     |
+| GET    | `/api/v1/applications/:applicationId/builds`         | 200     |
 | GET    | `/api/v1/applications/:applicationId/logs`           | 200     |
 | GET    | `/api/v1/applications/:applicationId/runtime`        | 200     |
 | GET    | `/api/v1/applications/:applicationId/events`         | 200     |
@@ -87,7 +88,7 @@ Every error has the same shape:
 | GET    | `/api/v1/github/installations/:id/repositories`      | 200     |
 | POST   | `/api/v1/github/webhooks` (GitHub only, signed)      | 202/200 |
 
-Lists return `{ "items": [...] }`. Deployment history is paginated, newest first:
+Lists return `{ "items": [...] }`. Deployment history and builds are paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
 
 ### Cluster status
@@ -153,7 +154,8 @@ back), which isn't saved as the app's image; anything else is `400 GITHUB_APP_IM
 
 Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `READY` | `FAILED`
 (with `error.code` and a safe `error.message`). A deployment also has `trigger` (`MANUAL`, or
-`GITHUB_BUILD` for a deployed build) and `commitSha` (null for image apps). The [worker](worker.md) does the actual
+`GITHUB_BUILD` for a deployed build), `commitSha` (null for image apps), and `build`
+(`{id, commitMessage, runUrl}` of the build that produced it, else null). The [worker](worker.md) does the actual
 deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
 
 ### Logs
@@ -326,6 +328,15 @@ one, `GET /github/status` says `"configured": false` and the others answer
 
    `branch` defaults to the repository's default branch and must exist. Builds of
    `.github/workflows/minipaas.yml` on that branch deploy the app (coming in the next steps).
+
+#### Builds
+
+`GET /api/v1/applications/:id/builds` lists a GitHub app's builds (an image app has none):
+`status` (`QUEUED`, `IN_PROGRESS`, `SUCCEEDED`, `FAILED`, `CANCELLED`), `runAttempt`,
+`commitSha`, `commitMessage` (first line), `branch`, `conclusion` (GitHub's raw value),
+`runUrl`, `imageDigest`, `deploymentId` once deployed, and `deployErrorCode` when a successful
+build wasn't deployed (`IMAGE_NOT_FOUND`, `IMAGE_NOT_PUBLIC`, `INVALID_IMAGE`,
+`REGISTRY_UNAVAILABLE`, `SUPERSEDED`, `INTERNAL_ERROR`; see [worker.md](worker.md)).
 
 #### Webhooks
 

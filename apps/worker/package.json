@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@kubernetes/client-node": "^2.0.2",
+    "@minipaas/contracts": "workspace:*",
     "@minipaas/db": "workspace:*",
     "@minipaas/github": "workspace:*",
     "@minipaas/kubernetes": "workspace:*",

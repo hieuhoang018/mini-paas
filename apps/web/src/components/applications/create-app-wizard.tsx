@@ -2,7 +2,7 @@
 
 import { Box, Code2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { isApiError } from "@/lib/api/api-error";
 import { createApplication } from "@/lib/api/applications";
 import { deploy } from "@/lib/api/deployments";
@@ -10,14 +10,24 @@ import { formatResources } from "@/lib/format/resources";
 import { ErrorNotice } from "../ui/error-notice";
 import { Field } from "../ui/field";
 import { useToast } from "../ui/toast";
+import {
+  emptyGithubSource,
+  GithubSourceStep,
+  type GithubSourceErrors,
+  type GithubSourceValues,
+} from "./github-source-step";
 import styles from "./create-app-wizard.module.css";
 
 const STEPS = ["Choose source", "Configure source", "App settings", "Review & deploy"] as const;
 const IMAGE_STEP = 1;
 const SETTINGS_STEP = 2;
 
+export type SourceType = "IMAGE" | "GITHUB";
+
 export interface WizardValues {
+  source: SourceType;
   image: string;
+  github: GithubSourceValues;
   name: string;
   containerPort: string;
   cpuMillicores: string;
@@ -25,16 +35,23 @@ export interface WizardValues {
   healthCheckPath: string;
 }
 
-type Errors = Partial<Record<keyof WizardValues, string>>;
+type Errors = Partial<Record<Exclude<keyof WizardValues, "source" | "github">, string>> &
+  GithubSourceErrors;
 
 const SLUG = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 /** Checks the fields of one step before moving on (the API validates again). */
 export function validateStep(step: number, v: WizardValues): Errors {
   const errors: Errors = {};
-  if (step === IMAGE_STEP) {
+  if (step === IMAGE_STEP && v.source === "IMAGE") {
     if (!v.image.trim() || /\s/.test(v.image.trim()))
       errors.image = "This isn't a valid image reference.";
+  }
+  if (step === IMAGE_STEP && v.source === "GITHUB") {
+    if (!v.github.repositoryId) errors.repositoryId = "Choose a repository.";
+    else if (!v.github.branch.trim() || /\s/.test(v.github.branch.trim())) {
+      errors.branch = "Enter a branch name.";
+    }
   }
   if (step === SETTINGS_STEP) {
     if (!SLUG.test(v.name.trim()) || v.name.trim().length > 63) {
@@ -59,17 +76,28 @@ export function validateStep(step: number, v: WizardValues): Errors {
   return errors;
 }
 
+/** API errors about the repository or branch, shown on the source step. */
+const GITHUB_ERRORS: Record<string, keyof GithubSourceErrors> = {
+  REPOSITORY_NOT_ACCESSIBLE: "repositoryId",
+  UNSUPPORTED_REPOSITORY_NAME: "repositoryId",
+  INSTALLATION_SUSPENDED: "repositoryId",
+  BRANCH_NOT_FOUND: "branch",
+};
+
 /** API validation paths → wizard fields and the step that shows them. */
 function fromApiIssues(fields: Record<string, string>): { errors: Errors; step: number } {
   const errors: Errors = {
     image: fields.image,
+    repositoryId: fields["github.repositoryId"] ?? fields["github.installationId"],
+    branch: fields["github.branch"],
     name: fields.name ?? fields.slug,
     containerPort: fields.containerPort,
     cpuMillicores: fields["resources.cpuMillicores"],
     memoryMiB: fields["resources.memoryMiB"],
     healthCheckPath: fields.healthCheckPath,
   };
-  return { errors, step: errors.image ? IMAGE_STEP : SETTINGS_STEP };
+  const onSource = errors.image || errors.repositoryId || errors.branch;
+  return { errors, step: onSource ? IMAGE_STEP : SETTINGS_STEP };
 }
 
 export function CreateAppWizard({
@@ -83,7 +111,9 @@ export function CreateAppWizard({
   const toast = useToast();
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<WizardValues>({
+    source: "IMAGE",
     image: "",
+    github: emptyGithubSource,
     name: "",
     containerPort: "80",
     cpuMillicores: "100",
@@ -95,8 +125,15 @@ export function CreateAppWizard({
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const set = (key: keyof WizardValues) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setValues((v) => ({ ...v, [key]: e.target.value }));
+  const github = values.source === "GITHUB";
+  const setGithub = useCallback(
+    (next: GithubSourceValues) => setValues((v) => ({ ...v, github: next })),
+    [],
+  );
+  const set =
+    (key: "image" | "name" | "containerPort" | "cpuMillicores" | "memoryMiB" | "healthCheckPath") =>
+    (e: React.ChangeEvent<HTMLInputElement>) =>
+      setValues((v) => ({ ...v, [key]: e.target.value }));
 
   function next() {
     const found = validateStep(step, values);
@@ -110,7 +147,15 @@ export function CreateAppWizard({
     try {
       const app = await createApplication(projectId, {
         name: values.name.trim(),
-        image: values.image.trim(),
+        ...(github
+          ? {
+              github: {
+                installationId: values.github.installationId,
+                repositoryId: values.github.repositoryId,
+                branch: values.github.branch.trim(),
+              },
+            }
+          : { image: values.image.trim() }),
         containerPort: Number(values.containerPort),
         resources: {
           cpuMillicores: Number(values.cpuMillicores),
@@ -121,7 +166,8 @@ export function CreateAppWizard({
           : {}),
       });
       toast.ok("Application created", app.slug);
-      if (deployNow) {
+      // A GitHub app deploys its first successful build; there's nothing to deploy yet.
+      if (deployNow && !github) {
         try {
           await deploy(app.id);
           toast.ok("Deployment queued", app.slug);
@@ -136,6 +182,9 @@ export function CreateAppWizard({
         const mapped = fromApiIssues(err.fieldErrors());
         setErrors(mapped.errors);
         setStep(mapped.step);
+      } else if (isApiError(err) && GITHUB_ERRORS[err.code]) {
+        setErrors({ [GITHUB_ERRORS[err.code]!]: err.message });
+        setStep(IMAGE_STEP);
       } else {
         setFormError(isApiError(err) ? err.message : "Couldn't create the application.");
       }
@@ -151,7 +200,7 @@ export function CreateAppWizard({
       <div>
         <h1 className="page-title">Create application</h1>
         <p className="muted" style={{ margin: "4px 0 0" }}>
-          Deploy a public container image in <code>{projectName}</code>.
+          Deploy a public container image or a GitHub repository in <code>{projectName}</code>.
         </p>
       </div>
 
@@ -166,25 +215,42 @@ export function CreateAppWizard({
 
       {step === 0 && (
         <section className={styles.sources} aria-label="Choose source">
-          <button type="button" className={styles.source} aria-pressed="true">
+          <button
+            type="button"
+            className={styles.source}
+            aria-pressed={!github}
+            onClick={() => setValues((v) => ({ ...v, source: "IMAGE" }))}
+          >
             <Box size={18} aria-hidden="true" />
             <span className="section-title">Public container image</span>
             <span className="muted small">
               Deploy a public Docker or OCI image from Docker Hub, GHCR, or any public registry.
             </span>
           </button>
-          <button type="button" className={styles.source} disabled aria-pressed="false">
+          <button
+            type="button"
+            className={styles.source}
+            aria-pressed={github}
+            onClick={() => setValues((v) => ({ ...v, source: "GITHUB" }))}
+          >
             <Code2 size={18} aria-hidden="true" />
             <span className="section-title">GitHub repository</span>
             <span className="muted small">
-              Not available yet. Deploying images built by a repository&apos;s GitHub Actions
-              workflow comes with the GitHub integration.
+              Connect a repository whose GitHub Actions workflow publishes a public image. MiniPaaS
+              deploys every successful build.
             </span>
           </button>
         </section>
       )}
 
-      {step === IMAGE_STEP && (
+      {step === IMAGE_STEP && github && (
+        <section className="card stack" aria-label="GitHub repository">
+          <h2 className="section-title">GitHub repository</h2>
+          <GithubSourceStep value={values.github} onChange={setGithub} errors={errors} />
+        </section>
+      )}
+
+      {step === IMAGE_STEP && !github && (
         <section className="card stack" aria-label="Container image">
           <h2 className="section-title">Container image</h2>
           <Field
@@ -272,7 +338,11 @@ export function CreateAppWizard({
             <dt>Application</dt>
             <dd className="mono">{values.name.trim()}</dd>
             <dt>Source</dt>
-            <dd className="mono">{values.image.trim()}</dd>
+            <dd className="mono">
+              {github
+                ? `${values.github.repository} · ${values.github.branch.trim()}`
+                : values.image.trim()}
+            </dd>
             <dt>Port</dt>
             <dd className="mono">{values.containerPort}</dd>
             <dt>CPU & memory</dt>
@@ -288,14 +358,20 @@ export function CreateAppWizard({
             <dt>Generated URL</dt>
             <dd className="mono">http://{name}.localhost:8080</dd>
           </dl>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={deployNow}
-              onChange={(e) => setDeployNow(e.target.checked)}
-            />
-            Deploy right away
-          </label>
+          {github ? (
+            <p className="hint" style={{ margin: 0 }}>
+              Deploys after the next successful build on <code>{values.github.branch.trim()}</code>.
+            </p>
+          ) : (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={deployNow}
+                onChange={(e) => setDeployNow(e.target.checked)}
+              />
+              Deploy right away
+            </label>
+          )}
           <ErrorNotice message={formError} />
         </section>
       )}
@@ -323,7 +399,11 @@ export function CreateAppWizard({
             onClick={submit}
             disabled={pending}
           >
-            {pending ? "Creating…" : deployNow ? "Create and deploy" : "Create application"}
+            {pending
+              ? "Creating…"
+              : deployNow && !github
+                ? "Create and deploy"
+                : "Create application"}
           </button>
         )}
       </div>

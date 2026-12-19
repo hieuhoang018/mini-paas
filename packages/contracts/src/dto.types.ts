@@ -44,6 +44,8 @@ export interface DeploymentDto {
   trigger: DeploymentTrigger;
   /** The commit a GitHub build deployed; null for image apps. */
   commitSha: string | null;
+  /** The build that produced this deployment; null for manual deploys. */
+  build: DeploymentBuildDto | null;
   requestedById: string;
   createdAt: string;
   startedAt: string | null;
@@ -115,11 +117,37 @@ export interface GithubRepositoryDto {
   private: boolean;
 }
 
+/** The build behind a GITHUB_BUILD deployment. */
+export interface DeploymentBuildDto {
+  id: string;
+  commitMessage: string | null;
+  runUrl: string | null;
+}
+
+/**
+ * Why a successful build wasn't deployed:
+ * - IMAGE_NOT_FOUND: no image is tagged with the commit.
+ * - IMAGE_NOT_PUBLIC: anonymous pulls are refused (private or missing package).
+ * - INVALID_IMAGE: the app's image path isn't valid on the configured registry.
+ * - REGISTRY_UNAVAILABLE: the registry couldn't be reached on any attempt.
+ * - SUPERSEDED: a newer build was already deployed.
+ * - INTERNAL_ERROR: anything else.
+ */
+export type BuildDeployErrorCode =
+  | "IMAGE_NOT_FOUND"
+  | "IMAGE_NOT_PUBLIC"
+  | "INVALID_IMAGE"
+  | "REGISTRY_UNAVAILABLE"
+  | "SUPERSEDED"
+  | "INTERNAL_ERROR";
+
 /** One GitHub Actions run of an app's build workflow. */
 export interface BuildDto {
   id: string;
   applicationId: string;
   status: BuildStatus;
+  /** 1 for the first run; higher when the workflow run was re-run. */
+  runAttempt: number;
   commitSha: string;
   commitMessage: string | null;
   branch: string;
@@ -127,7 +155,7 @@ export interface BuildDto {
   conclusion: string | null;
   runUrl: string | null;
   imageDigest: string | null;
-  /** Why a successful build wasn't deployed, e.g. IMAGE_NOT_FOUND. */
+  /** Why a successful build wasn't deployed (a BuildDeployErrorCode; string for new codes). */
   deployErrorCode: string | null;
   deploymentId: string | null;
   startedAt: string | null;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isApiError } from "@/lib/api/api-error";
 import { deploy } from "@/lib/api/deployments";
+import { shortImage } from "@/lib/format/commits";
 import { Dialog } from "../ui/dialog";
 import { ErrorNotice } from "../ui/error-notice";
 import { useToast } from "../ui/toast";
@@ -13,6 +14,11 @@ interface DeployButtonProps {
   applicationId: string;
   slug: string;
   currentImage: string;
+  /**
+   * GitHub apps: the branch builds come from. Only the current pinned image can be
+   * redeployed by hand; new code arrives by pushing.
+   */
+  githubBranch?: string;
   /** Why deploying isn't possible right now (in progress, deleting). */
   disabledReason?: string;
 }
@@ -22,6 +28,7 @@ export function DeployButton({
   applicationId,
   slug,
   currentImage,
+  githubBranch,
   disabledReason,
 }: DeployButtonProps) {
   const router = useRouter();
@@ -44,7 +51,12 @@ export function DeployButton({
     setError(null);
     try {
       const next = image.trim();
-      await deploy(applicationId, mode === "different" && next ? { image: next } : {});
+      const input = githubBranch
+        ? { image: currentImage }
+        : mode === "different" && next
+          ? { image: next }
+          : {};
+      await deploy(applicationId, input);
       toast.ok("Deployment queued", slug);
       close();
       router.refresh();
@@ -104,19 +116,28 @@ export function DeployButton({
             <span>
               Redeploy the current image
               <br />
-              <code className="muted">{currentImage}</code>
+              <code className="muted" title={currentImage}>
+                {shortImage(currentImage)}
+              </code>
             </span>
           </label>
-          <label className="check" style={{ alignItems: "flex-start" }}>
-            <input
-              type="radio"
-              name="deploy-mode"
-              checked={mode === "different"}
-              onChange={() => setMode("different")}
-            />
-            <span>Deploy a different image</span>
-          </label>
-          {mode === "different" && (
+          {githubBranch ? (
+            <p className="hint" style={{ margin: 0 }}>
+              To deploy new code, push to <code>{githubBranch}</code>. Every successful build
+              deploys.
+            </p>
+          ) : (
+            <label className="check" style={{ alignItems: "flex-start" }}>
+              <input
+                type="radio"
+                name="deploy-mode"
+                checked={mode === "different"}
+                onChange={() => setMode("different")}
+              />
+              <span>Deploy a different image</span>
+            </label>
+          )}
+          {!githubBranch && mode === "different" && (
             <div className="field">
               <label htmlFor="deploy-image" className="sr-only">
                 Image

@@ -2,6 +2,7 @@ import type {
   ApplicationDto,
   AppRuntimeDto,
   AuditEventDto,
+  BuildDto,
   DeploymentDto,
   RuntimePodDto,
 } from "@minipaas/contracts";
@@ -21,6 +22,7 @@ export function makeDeployment(overrides: Partial<DeploymentDto> = {}): Deployme
     error: null,
     trigger: "MANUAL",
     commitSha: null,
+    build: null,
     requestedById: "u1",
     createdAt: "2026-11-28T10:00:00.000Z",
     startedAt: "2026-11-28T10:00:01.000Z",
@@ -65,6 +67,46 @@ export function makeEvent(overrides: Partial<AuditEventDto> = {}): AuditEventDto
     createdAt: "2026-11-28T10:00:00.000Z",
     ...overrides,
   };
+}
+
+export function makeBuild(overrides: Partial<BuildDto> = {}): BuildDto {
+  return {
+    id: "01a21d88-2f4a-7000-8000-0000000000b1",
+    applicationId: APP_ID,
+    status: "SUCCEEDED",
+    runAttempt: 1,
+    commitSha: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+    commitMessage: "Add health endpoint",
+    branch: "main",
+    conclusion: "success",
+    runUrl: "https://github.com/octo/hello/actions/runs/1",
+    imageDigest: `sha256:${"c".repeat(64)}`,
+    deployErrorCode: null,
+    deploymentId: "01a21d88-2f4a-7000-8000-0000000000d1",
+    startedAt: "2026-12-14T09:00:00.000Z",
+    finishedAt: "2026-12-14T09:02:30.000Z",
+    createdAt: "2026-12-14T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+export function makeGithubApp(overrides: Partial<ApplicationDto> = {}): ApplicationDto {
+  return makeApp({
+    source: {
+      type: "GITHUB",
+      repository: "octo/hello",
+      branch: "main",
+      workflowPath: ".github/workflows/minipaas.yml",
+    },
+    image: "ghcr.io/octo/hello",
+    latestDeployment: makeDeployment({
+      image: `ghcr.io/octo/hello@sha256:${"c".repeat(64)}`,
+      trigger: "GITHUB_BUILD",
+      commitSha: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+      build: { id: "b1", commitMessage: "Add health endpoint", runUrl: "https://github.com/x" },
+    }),
+    ...overrides,
+  });
 }
 
 export function makeApp(overrides: Partial<ApplicationDto> = {}): ApplicationDto {

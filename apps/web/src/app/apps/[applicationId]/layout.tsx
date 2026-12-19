@@ -36,7 +36,7 @@ export default async function AppLayout({ children, params }: Props) {
       <main className="content">
         <AutoRefresh active={changing} />
         <AppHeader app={app} />
-        <AppTabs applicationId={app.id} />
+        <AppTabs applicationId={app.id} builds={app.source.type === "GITHUB"} />
         {children}
       </main>
     </>

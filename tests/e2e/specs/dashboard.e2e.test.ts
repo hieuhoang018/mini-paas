@@ -127,6 +127,13 @@ describe("dashboard (next start + API + worker + k3d)", () => {
     expect(missing).toMatchObject({ status: 404, body: { error: { code: "NOT_FOUND" } } });
   });
 
+  it("explains on the GitHub page that GitHub isn't set up", async () => {
+    // The e2e API runs without GitHub App settings.
+    const { status, html } = await dashboard!.page("/github");
+    expect(status).toBe(200);
+    expect(html).toContain("The server has no GitHub App configured.");
+  });
+
   it("answers 404 with the not-found page for an unknown app", async () => {
     const { status, html } = await dashboard!.page(`/apps/${randomUUID()}`);
     expect(status).toBe(404);

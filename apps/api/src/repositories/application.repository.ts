@@ -2,13 +2,15 @@ import {
   recordAuditEvent,
   uniqueViolationConstraint,
   type Application,
-  type Deployment,
   type PrismaClient,
 } from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
+import type { DeploymentWithBuild } from "./deployment.repository.js";
 import type { NewApplication } from "../types/application.types.js";
 
-export type ApplicationWithLatest = Application & { latestDeployment: Deployment | null };
+export type ApplicationWithLatest = Application & {
+  latestDeployment: DeploymentWithBuild | null;
+};
 
 export interface ApplicationRepository {
   /** `actorId`: the user creating it, for the audit trail. */
@@ -19,10 +21,14 @@ export interface ApplicationRepository {
 }
 
 const withLatestDeployment = {
-  deployments: { orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 1 },
+  deployments: {
+    orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
+    take: 1,
+    include: { build: { select: { id: true, commitMessage: true, runUrl: true } } },
+  },
 };
 
-function flatten(app: Application & { deployments: Deployment[] }): ApplicationWithLatest {
+function flatten(app: Application & { deployments: DeploymentWithBuild[] }): ApplicationWithLatest {
   const { deployments, ...rest } = app;
   return { ...rest, latestDeployment: deployments[0] ?? null };
 }

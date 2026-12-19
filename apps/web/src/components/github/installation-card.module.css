@@ -1,0 +1,24 @@
+.repos {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.repos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.repos li + li {
+  border-top: 1px solid var(--border);
+}
+
+.repos li > :last-child {
+  margin-left: auto;
+}

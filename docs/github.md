@@ -5,9 +5,8 @@ repository's own GitHub Actions workflow builds an image and pushes it to GHCR, 
 deploys that image when a verified webhook says the build passed.
 
 > **Status (M3, in progress):** connecting GitHub, creating apps from a repository,
-> receiving build webhooks, and deploying successful builds work through the API. The
-> dashboard screens and the workflow template come in the next steps; this page grows with
-> them.
+> receiving build webhooks, and deploying successful builds work, in the API and the
+> dashboard. The workflow template and an end-to-end test come next.
 
 ## What you need
 
@@ -70,9 +69,19 @@ Without these variables the API runs normally; GitHub endpoints answer
 
 ## Connect and create an app
 
-The API steps are in the [API reference](api.md#github): get an install link, install the App
-on the repositories you choose, link the installation, list its repositories, and create an
-app with a `github` source instead of an `image`.
+In the dashboard:
+
+1. Open **GitHub** in the sidebar and choose **Install GitHub App**. On GitHub, pick the
+   repositories to share. GitHub sends you back to `/github/setup`, which links the
+   installation (the link is valid for 15 minutes).
+2. In a project, **Create application** → **GitHub repository**, pick the repository, and
+   keep or change the branch (default: the repository's default branch).
+3. Push to that branch. The build shows up in the app's **Builds** tab, and a successful one
+   deploys. If it can't, the tab says why (for example "Image not public").
+
+The same steps through the API are in the [API reference](api.md#github): get an install
+link, link the installation, list its repositories, and create an app with a `github` source
+instead of an `image`.
 
 A GitHub app's image is `ghcr.io/<owner>/<repo>` (lowercased). Its deployments always use an
 exact digest (`@sha256:…`) of that image, so a deployment always means the same build. You

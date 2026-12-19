@@ -1,7 +1,7 @@
 "use client";
 
 import type { ApplicationDto, ProjectDto, UserDto } from "@minipaas/contracts";
-import { Box, Folder, X } from "lucide-react";
+import { Box, Folder, GitBranch, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -122,6 +122,14 @@ export function Sidebar({ me, projects }: SidebarProps) {
               })}
             </ul>
           )}
+          <Link
+            href="/github"
+            className={styles.item}
+            aria-current={pathname.startsWith("/github") ? "page" : undefined}
+          >
+            <GitBranch size={16} aria-hidden="true" />
+            GitHub
+          </Link>
         </nav>
 
         <div className={styles.foot}>

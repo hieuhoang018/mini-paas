@@ -1,6 +1,7 @@
 import type { ApplicationDto } from "@minipaas/contracts";
 import { ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { redeployImage } from "@/lib/format/source";
 import { applicationStatus, isActiveDeployment } from "@/lib/format/status";
 import { CopyButton } from "../ui/copy-button";
 import { StatusBadge } from "../ui/status-badge";
@@ -9,6 +10,13 @@ import { DeployButton } from "./deploy-dialog";
 export function AppHeader({ app }: { app: ApplicationDto }) {
   const deploying = app.latestDeployment ? isActiveDeployment(app.latestDeployment.status) : false;
   const deleting = app.status === "DELETING";
+  const github = app.source.type === "GITHUB" ? app.source : null;
+  const image = redeployImage(app);
+  const disabledReason = deploying
+    ? "A deployment is in progress."
+    : github && !image
+      ? `Push to ${github.branch} to deploy.`
+      : undefined;
   return (
     <>
       {deleting && (
@@ -47,8 +55,9 @@ export function AppHeader({ app }: { app: ApplicationDto }) {
             <DeployButton
               applicationId={app.id}
               slug={app.slug}
-              currentImage={app.image}
-              disabledReason={deploying ? "A deployment is in progress." : undefined}
+              currentImage={image ?? app.image}
+              githubBranch={github?.branch}
+              disabledReason={disabledReason}
             />
             <Link
               href={`/apps/${app.id}/settings#danger`}

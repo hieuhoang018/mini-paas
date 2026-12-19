@@ -2,6 +2,7 @@ import type { ApplicationDto } from "@minipaas/contracts";
 import { Box } from "lucide-react";
 import Link from "next/link";
 import { shortDeploymentId } from "@/lib/format/ids";
+import { sourceLabel } from "@/lib/format/source";
 import { applicationStatus } from "@/lib/format/status";
 import { EmptyState } from "../ui/empty-state";
 import { RelativeTime } from "../ui/relative-time";
@@ -20,7 +21,7 @@ export function AppsTable({ apps, createHref }: { apps: ApplicationDto[]; create
           )
         }
       >
-        No apps yet. Deploy a public container image.
+        No apps yet. Deploy a public container image or a GitHub repository.
       </EmptyState>
     );
   }
@@ -48,7 +49,9 @@ export function AppsTable({ apps, createHref }: { apps: ApplicationDto[]; create
               <td>
                 <StatusBadge {...applicationStatus(app.status)} />
               </td>
-              <td className="mono muted">{app.image}</td>
+              <td className="mono muted" title={app.image}>
+                {sourceLabel(app)}
+              </td>
               <td className="mono">
                 {app.status === "RUNNING" ? (
                   <a href={app.url} target="_blank" rel="noreferrer">

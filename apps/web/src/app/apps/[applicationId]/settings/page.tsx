@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { DeleteApplication } from "@/components/applications/delete-application";
+import { GithubSourceSettings } from "@/components/applications/github-source-settings";
 import { SettingsForm } from "@/components/applications/settings-form";
 import { CopyButton } from "@/components/ui/copy-button";
 import { getApplication } from "@/lib/api/applications";
+import { listBuilds } from "@/lib/api/builds";
 import { orNotFound } from "@/lib/api/or-not-found";
 import { isActiveDeployment } from "@/lib/format/status";
 
@@ -23,6 +25,10 @@ export default async function AppSettingsPage({ params }: Props) {
   }
   const deploying = app.latestDeployment ? isActiveDeployment(app.latestDeployment.status) : false;
   const locked = deploying ? "Wait for the current deployment to finish." : undefined;
+  const latestBuild =
+    app.source.type === "GITHUB"
+      ? ((await listBuilds(app.id, undefined, 1)).items[0] ?? null)
+      : null;
 
   return (
     <div className="stack" style={{ gap: 24 }}>
@@ -31,6 +37,8 @@ export default async function AppSettingsPage({ params }: Props) {
       </p>
       {/* Remount when the saved settings change so the form starts from them. */}
       <SettingsForm key={app.updatedAt} app={app} locked={locked} />
+
+      <GithubSourceSettings app={app} latestBuild={latestBuild} />
 
       <section className="card" aria-labelledby="networking-heading">
         <h2 id="networking-heading" className="section-title" style={{ marginBottom: 16 }}>

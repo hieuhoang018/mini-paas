@@ -6,7 +6,9 @@ import { useCallback, useState } from "react";
 import { usePolling } from "@/hooks/use-polling";
 import { isApiError } from "@/lib/api/api-error";
 import { getRuntime } from "@/lib/api/observability";
+import { shortImage } from "@/lib/format/commits";
 import { formatResources } from "@/lib/format/resources";
+import { redeployImage } from "@/lib/format/source";
 import { timeAgo } from "@/lib/format/time";
 import { Skeleton } from "../ui/skeleton";
 import styles from "./health-card.module.css";
@@ -77,8 +79,8 @@ export function HealthCard({ app }: { app: ApplicationDto }) {
       <dl className="facts">
         <div>
           <dt>Current image</dt>
-          <dd className="mono" title={app.image}>
-            {app.image}
+          <dd className="mono" title={redeployImage(app) ?? app.image}>
+            {redeployImage(app) ? shortImage(redeployImage(app)!) : "No build deployed yet"}
           </dd>
         </div>
         <div>

@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@minipaas/db";
 import { createApplicationRepository } from "./repositories/application.repository.js";
 import { createAuditRepository } from "./repositories/audit.repository.js";
+import { createBuildRepository } from "./repositories/build.repository.js";
 import { createDeletionRepository } from "./repositories/deletion.repository.js";
 import { createDeploymentRepository } from "./repositories/deployment.repository.js";
 import { createGithubInstallationRepository } from "./repositories/github-installation.repository.js";
@@ -8,6 +9,7 @@ import { createProjectRepository } from "./repositories/project.repository.js";
 import { createWebhookDeliveryRepository } from "./repositories/webhook-delivery.repository.js";
 import { createApplicationService } from "./services/application.service.js";
 import { createAuditService } from "./services/audit.service.js";
+import { createBuildService } from "./services/build.service.js";
 import { createClusterService } from "./services/cluster.service.js";
 import { createDeploymentService } from "./services/deployment.service.js";
 import { createGithubWebhookService } from "./services/github-webhook.service.js";
@@ -53,6 +55,7 @@ export function createServices(
       github: githubService,
     }),
     deployments: createDeploymentService({ applications, deployments }),
+    builds: createBuildService({ applications, builds: createBuildRepository(prisma) }),
     logs: createLogService({ projects, applications, cluster }),
     runtime: createRuntimeService({ projects, applications, cluster }),
     audit: createAuditService({ audit: createAuditRepository(prisma), projects, applications }),

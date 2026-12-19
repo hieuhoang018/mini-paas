@@ -6,13 +6,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { isApiError } from "@/lib/api/api-error";
 import { listDeployments } from "@/lib/api/deployments";
+import { shortImage } from "@/lib/format/commits";
 import { shortDeploymentId } from "@/lib/format/ids";
+import { triggerLabel } from "@/lib/format/source";
 import { deploymentStatus, isActiveDeployment } from "@/lib/format/status";
 import { duration } from "@/lib/format/time";
 import { EmptyState } from "../ui/empty-state";
 import { ErrorNotice } from "../ui/error-notice";
 import { RelativeTime } from "../ui/relative-time";
 import { StatusBadge } from "../ui/status-badge";
+import { CommitLine } from "./commit-line";
 import { RedeployButton } from "./redeploy-button";
 import styles from "./deploy-table.module.css";
 
@@ -39,7 +42,9 @@ export function filterDeployments(rows: DeploymentDto[], filter: FilterKey, quer
       (!q ||
         d.id.includes(q) ||
         shortDeploymentId(d.id).includes(q) ||
-        d.image.toLowerCase().includes(q)),
+        d.image.toLowerCase().includes(q) ||
+        (d.commitSha?.startsWith(q) ?? false) ||
+        (d.build?.commitMessage?.toLowerCase().includes(q) ?? false)),
   );
 }
 
@@ -95,7 +100,7 @@ export function DeployTable({ applicationId, firstPage, locked }: Props) {
           <input
             type="search"
             className="input"
-            placeholder="Search by deployment ID or image..."
+            placeholder="Search by deployment, image, or commit..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -127,6 +132,7 @@ export function DeployTable({ applicationId, firstPage, locked }: Props) {
                 <th>Deployment</th>
                 <th>Status</th>
                 <th>Image</th>
+                <th>Triggered by</th>
                 <th>Duration</th>
                 <th>Time</th>
                 <th>
@@ -144,14 +150,22 @@ export function DeployTable({ applicationId, firstPage, locked }: Props) {
                   <td>
                     <StatusBadge {...deploymentStatus(d.status)} />
                   </td>
-                  <td className="mono">
-                    {d.image}
+                  <td className={styles.image}>
+                    <span className="mono" title={d.image}>
+                      {shortImage(d.image)}
+                    </span>
+                    {d.commitSha && (
+                      <div>
+                        <CommitLine deployment={d} />
+                      </div>
+                    )}
                     {d.error && <div className={styles.error}>{d.error.code}</div>}
                   </td>
+                  <td className="muted small">{triggerLabel(d)}</td>
                   <td className="mono muted">
                     {d.startedAt && d.finishedAt ? duration(d.startedAt, d.finishedAt) : "—"}
                   </td>
-                  <td className="mono muted">
+                  <td className="mono muted" style={{ whiteSpace: "nowrap" }}>
                     <RelativeTime iso={d.createdAt} />
                   </td>
                   <td>

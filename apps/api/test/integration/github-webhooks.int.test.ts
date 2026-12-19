@@ -199,3 +199,77 @@ describe("POST /github/webhooks", () => {
     expect(await ctx.prisma.build.count()).toBe(0);
   });
 });
+
+describe("GET /applications/:id/builds and deployment build summary", () => {
+  it("lists builds newest first, owner-scoped, and links a build's deployment back", async () => {
+    const { user, app } = await seed();
+    await deliver("workflow_run", runCompleted());
+    await deliver(
+      "workflow_run",
+      workflowRun({ run: { id: 9_876_543_211, head_sha: "b".repeat(40) } }),
+    );
+
+    const res = await ctx.as(user)({ method: "GET", url: `/api/v1/applications/${app.id}/builds` });
+    expect(res.statusCode).toBe(200);
+    const { items, nextCursor } = res.json();
+    expect(nextCursor).toBeNull();
+    expect(items.map((b: { commitSha: string }) => b.commitSha)).toEqual([
+      "b".repeat(40),
+      expect.stringMatching(/^[0-9a-f]{40}$/),
+    ]);
+    expect(items[0]).toMatchObject({
+      applicationId: app.id,
+      status: "SUCCEEDED",
+      runAttempt: 1,
+      deployErrorCode: null,
+      deploymentId: null,
+    });
+    expect(items[0]).not.toHaveProperty("githubRunId");
+
+    const page = await ctx.as(user)({
+      method: "GET",
+      url: `/api/v1/applications/${app.id}/builds?limit=1`,
+    });
+    expect(page.json().items).toHaveLength(1);
+    expect(page.json().nextCursor).toBe(items[0].id);
+
+    const other = await ctx.createUser("bob@example.test");
+    const hidden = await ctx.as(other)({
+      method: "GET",
+      url: `/api/v1/applications/${app.id}/builds`,
+    });
+    expect(hidden.statusCode).toBe(404);
+
+    // As the worker does: a deployment produced by the newest build.
+    const build = await ctx.prisma.build.findUniqueOrThrow({ where: { id: items[0].id } });
+    const deployment = await ctx.prisma.deployment.create({
+      data: {
+        applicationId: app.id,
+        requestedById: user.id,
+        image: `ghcr.io/octo/hello@sha256:${"c".repeat(64)}`,
+        containerPort: 3000,
+        cpuMillicores: 100,
+        memoryMiB: 128,
+        replicas: 1,
+        trigger: "GITHUB_BUILD",
+        commitSha: build.commitSha,
+      },
+    });
+    await ctx.prisma.build.update({
+      where: { id: build.id },
+      data: { deploymentId: deployment.id },
+    });
+
+    const detail = await ctx.as(user)({
+      method: "GET",
+      url: `/api/v1/deployments/${deployment.id}`,
+    });
+    expect(detail.json()).toMatchObject({
+      trigger: "GITHUB_BUILD",
+      commitSha: build.commitSha,
+      build: { id: build.id, commitMessage: build.commitMessage, runUrl: build.runUrl },
+    });
+    const appDto = await ctx.as(user)({ method: "GET", url: `/api/v1/applications/${app.id}` });
+    expect(appDto.json().latestDeployment.build).toMatchObject({ id: build.id });
+  });
+});

@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,11 +7,13 @@ import { DeploymentLogs } from "@/components/deployments/deployment-logs";
 import { DeploymentTimeline } from "@/components/deployments/deployment-timeline";
 import { FailurePanel } from "@/components/deployments/failure-panel";
 import { RedeployButton } from "@/components/deployments/redeploy-button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getApplication } from "@/lib/api/applications";
 import { getDeployment } from "@/lib/api/deployments";
 import { orNotFound } from "@/lib/api/or-not-found";
 import { getMe } from "@/lib/api/platform";
+import { digestOf, shortImage, shortSha } from "@/lib/format/commits";
 import { shortDeploymentId } from "@/lib/format/ids";
 import { formatResources } from "@/lib/format/resources";
 import { deploymentStatus, isActiveDeployment } from "@/lib/format/status";
@@ -66,7 +68,7 @@ export default async function DeploymentPage({ params }: Props) {
           <div>
             <dt>Image</dt>
             <dd className="mono" title={deployment.image}>
-              {deployment.image}
+              {shortImage(deployment.image)}
             </dd>
           </div>
           <div>
@@ -97,6 +99,49 @@ export default async function DeploymentPage({ params }: Props) {
           </div>
         </dl>
       </section>
+
+      {deployment.commitSha && (
+        <section className="card" aria-labelledby="source-heading">
+          <div className="card-head">
+            <h2 id="source-heading" className="section-title">
+              Source
+            </h2>
+            {deployment.build?.runUrl && (
+              <a
+                href={deployment.build.runUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="button"
+                data-size="sm"
+              >
+                View workflow run <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+          <dl className="facts">
+            <div>
+              <dt>Commit</dt>
+              <dd>
+                <span className="mono">{shortSha(deployment.commitSha)}</span>
+                {deployment.build?.commitMessage && (
+                  <span className="muted"> · {deployment.build.commitMessage}</span>
+                )}
+              </dd>
+            </div>
+            {digestOf(deployment.image) && (
+              <div>
+                <dt>Digest</dt>
+                <dd className="row" style={{ flexWrap: "nowrap" }}>
+                  <code title={digestOf(deployment.image)!}>
+                    {digestOf(deployment.image)!.slice(0, 19)}…
+                  </code>
+                  <CopyButton text={digestOf(deployment.image)!} label="Copy digest" />
+                </dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
 
       <FailurePanel applicationId={app.id} deployment={deployment} canRetry={!appBusy} />
 
