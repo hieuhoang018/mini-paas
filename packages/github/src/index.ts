@@ -31,6 +31,7 @@ export type {
   WorkflowRunEvent,
 } from "./types/webhook.types.js";
 export { commitTitle } from "./utils/commit-title.js";
+export { parseGithubApiUrl } from "./utils/github-api-url.js";
 export { parseGithubId } from "./utils/ids.js";
 export { installUrl } from "./utils/install-url.js";
 export {

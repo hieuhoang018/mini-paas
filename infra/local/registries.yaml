@@ -1,0 +1,7 @@
+# Lets the cluster pull images pushed to the local test registry. The host pushes to
+# 127.0.0.1:5050; inside Docker the registry is k3d-minipaas-registry:5000. Used by the
+# GitHub end-to-end test (REGISTRY_URL=http://127.0.0.1:5050). Written by scripts/cluster-up.sh.
+mirrors:
+  "127.0.0.1:5050":
+    endpoint:
+      - http://k3d-minipaas-registry:5000

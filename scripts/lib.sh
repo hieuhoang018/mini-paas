@@ -8,6 +8,11 @@ DEMO_DIR="${REPO_ROOT}/infra/local/manifests/hello"
 DEMO_NAMESPACE="minipaas-demo"
 DEMO_HOST="hello.localhost"
 INGRESS_URL="${INGRESS_URL:-http://127.0.0.1:8080}"
+# Local test registry (GitHub e2e): k3d names the container k3d-<name>.
+REGISTRY_NAME="minipaas-registry"
+REGISTRY_CONTAINER="k3d-${REGISTRY_NAME}"
+REGISTRY_HOST_PORT="127.0.0.1:5050"
+REGISTRIES_FILE="${REPO_ROOT}/infra/local/registries.yaml"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarn:\033[0m %s\n' "$*" >&2; }

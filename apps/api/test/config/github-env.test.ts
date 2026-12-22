@@ -20,7 +20,17 @@ describe("loadGithubConfig", () => {
       appSlug: "minipaas-local",
       privateKeyPath: "/keys/minipaas.pem",
       webhookSecret: "0123456789abcdef0123456789abcdef",
+      apiUrl: "https://api.github.com",
     });
+  });
+
+  it("reads GITHUB_API_URL, refusing plain http off loopback", () => {
+    expect(loadGithubConfig({ ...FULL, GITHUB_API_URL: "http://127.0.0.1:4010" })?.apiUrl).toBe(
+      "http://127.0.0.1:4010",
+    );
+    expect(() => loadGithubConfig({ ...FULL, GITHUB_API_URL: "http://example.com" })).toThrow(
+      /GITHUB_API_URL/,
+    );
   });
 
   it("names the missing variables without echoing values", () => {

@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActivityList } from "@/components/activity/activity-list";
 import { AppsTable } from "@/components/projects/apps-table";
-import { ActiveProject } from "@/components/shell/active-project";
 import { TopBar } from "@/components/shell/top-bar";
 import { AutoRefresh } from "@/components/ui/auto-refresh";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -35,7 +34,6 @@ export default async function ProjectPage({ params }: Props) {
 
   return (
     <>
-      <ActiveProject projectId={project.id} />
       <TopBar crumbs={[{ label: "Projects", href: "/" }, { label: project.name }]} />
       <main className="content stack" style={{ gap: 32 }}>
         <AutoRefresh active={changing} />

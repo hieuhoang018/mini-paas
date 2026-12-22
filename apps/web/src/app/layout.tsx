@@ -1,4 +1,4 @@
-import type { ProjectDto, UserDto } from "@minipaas/contracts";
+import type { UserDto } from "@minipaas/contracts";
 import type { Metadata, Viewport } from "next";
 import { Geist, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
@@ -7,7 +7,6 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { themeScript } from "@/components/shell/theme-toggle";
 import { ToastProvider } from "@/components/ui/toast";
 import { getMe } from "@/lib/api/platform";
-import { listProjects } from "@/lib/api/projects";
 import "./globals.css";
 import styles from "./layout.module.css";
 
@@ -26,12 +25,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The shell still renders when the API is down, so pages can show their own error.
-  const [me, projects] = await Promise.all([
-    getMe().catch((): UserDto | null => null),
-    listProjects()
-      .then((r) => r.items)
-      .catch((): ProjectDto[] => []),
-  ]);
+  const me = await getMe().catch((): UserDto | null => null);
 
   return (
     <html
@@ -46,7 +40,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <ShellProvider>
           <ToastProvider>
-            <Sidebar me={me} projects={projects} />
+            <Sidebar me={me} />
             <div className={styles.main}>{children}</div>
           </ToastProvider>
         </ShellProvider>

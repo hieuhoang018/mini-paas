@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { DeleteProject } from "@/components/projects/delete-project";
-import { ActiveProject } from "@/components/shell/active-project";
 import { TopBar } from "@/components/shell/top-bar";
 import { listApplications } from "@/lib/api/applications";
 import { orNotFound } from "@/lib/api/or-not-found";
@@ -19,7 +18,6 @@ export default async function ProjectSettingsPage({ params }: Props) {
 
   return (
     <>
-      <ActiveProject projectId={project.id} />
       <TopBar
         crumbs={[
           { label: "Projects", href: "/" },

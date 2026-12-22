@@ -5,13 +5,22 @@ import { CircleCheck, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { isApiError } from "@/lib/api/api-error";
-import { linkInstallation } from "@/lib/api/github";
+import { linkInstallation, listInstallations } from "@/lib/api/github";
 import { linkErrorMessage } from "@/lib/format/github";
 
 type State =
   | { kind: "linking" }
   | { kind: "linked"; installation: GithubInstallationDto }
   | { kind: "failed"; message: string };
+
+/**
+ * Linking a used `state` fails (a reload, the back button), but the installation may already be
+ * linked from the first visit; then this shows it as connected.
+ */
+async function alreadyLinked(installationId: string): Promise<GithubInstallationDto | null> {
+  const { items } = await listInstallations().catch(() => ({ items: [] }));
+  return items.find((item) => item.githubInstallationId === installationId) ?? null;
+}
 
 /** GitHub sends the browser here after an install; this links the installation once. */
 export function GithubSetup({
@@ -36,12 +45,16 @@ export function GithubSetup({
     started.current = true;
     linkInstallation(installationId, state)
       .then((installation) => setResult({ kind: "linked", installation }))
-      .catch((err) =>
-        setResult({
-          kind: "failed",
-          message: linkErrorMessage(isApiError(err) ? err.code : undefined),
-        }),
-      );
+      .catch(async (err) => {
+        const code = isApiError(err) ? err.code : undefined;
+        const linked =
+          code === "INVALID_INSTALL_STATE" ? await alreadyLinked(installationId) : null;
+        setResult(
+          linked
+            ? { kind: "linked", installation: linked }
+            : { kind: "failed", message: linkErrorMessage(code) },
+        );
+      });
   }, [installationId, state]);
 
   if (result.kind === "linking") {

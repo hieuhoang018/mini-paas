@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/applications/app-header";
 import { AppTabs } from "@/components/applications/app-tabs";
-import { ActiveProject } from "@/components/shell/active-project";
 import { TopBar } from "@/components/shell/top-bar";
 import { AutoRefresh } from "@/components/ui/auto-refresh";
 import { getApplication } from "@/lib/api/applications";
@@ -25,7 +24,6 @@ export default async function AppLayout({ children, params }: Props) {
 
   return (
     <>
-      <ActiveProject projectId={project.id} />
       <TopBar
         crumbs={[
           { label: "Projects", href: "/" },

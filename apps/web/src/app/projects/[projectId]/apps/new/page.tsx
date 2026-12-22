@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CreateAppWizard } from "@/components/applications/create-app-wizard";
-import { ActiveProject } from "@/components/shell/active-project";
 import { TopBar } from "@/components/shell/top-bar";
 import { orNotFound } from "@/lib/api/or-not-found";
 import { getProject } from "@/lib/api/projects";
@@ -17,7 +16,6 @@ export default async function NewAppPage({ params }: Props) {
   const project = await orNotFound(getProject(projectId));
   return (
     <>
-      <ActiveProject projectId={project.id} />
       <TopBar
         crumbs={[
           { label: "Projects", href: "/" },

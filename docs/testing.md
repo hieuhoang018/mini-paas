@@ -4,7 +4,7 @@
 | ----------- | ----------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Unit        | `pnpm test`             | nothing                         | Validation, manifest builders, services (with fakes), rollout logic, dashboard components (jsdom) |
 | Integration | `pnpm test:integration` | `pnpm db:up`                    | Prisma schema, API routes, worker job claiming against a real DB                                  |
-| End-to-end  | `pnpm test:e2e`         | `pnpm db:up`, `pnpm cluster:up` | The whole platform on the local cluster                                                           |
+| End-to-end  | `pnpm test:e2e`         | `pnpm db:up`, `pnpm cluster:up` | The whole platform on the local cluster, including GitHub builds (with a fake GitHub)             |
 
 `pnpm check` runs formatting, lint, typecheck, and unit tests. Integration and end-to-end
 tests use the separate `minipaas_test` database and empty it first, so they never touch
@@ -41,13 +41,47 @@ same API and worker, deploys an app, and then checks that:
 
 Clicking through the UI isn't part of it: the component tests in `apps/web` cover that.
 
+### GitHub builds
+
+A third spec runs the GitHub flow without github.com. Each piece stands in for one real one:
+
+- **GitHub's API:** a small fake server in the test (`helpers/fake-github.ts`), passed to the
+  API as `GITHUB_API_URL`. It answers the four calls the API makes (installation, token,
+  repositories, branch) and requires a bearer token on each.
+- **The App's key:** a throwaway RSA key the test generates in a temp folder and deletes.
+- **Webhooks:** `workflow_run` bodies signed with HMAC-SHA256 like GitHub signs them, posted
+  straight to the API.
+- **GHCR:** the local registry on `127.0.0.1:5050` that `pnpm cluster:up` creates. The test
+  pushes `nginx` there tagged with the commit sha, as the workflow template would push to
+  GHCR. The cluster pulls from it through the mirror in `infra/local/registries.yaml`.
+  A cluster created before the registry existed is restarted once by `pnpm cluster:up` to
+  pick up the mirror; its apps and data are kept.
+
+Steps:
+
+1. Link an installation using the `state` from the install link, and list its repository.
+2. Create an app from the repository; its image is `127.0.0.1:5050/<owner>/<repo>`.
+3. A webhook with a wrong signature is refused (`401`) and records nothing.
+4. A successful build is deployed pinned to the digest that was pushed (`READY`,
+   `GITHUB_BUILD`, its commit and message) and serves through Traefik.
+5. A redelivered event is ignored.
+6. A failed build is recorded and not deployed; the app keeps running.
+7. A successful build without a pushed image is recorded as `IMAGE_NOT_FOUND`.
+8. The next successful build (`nginx:1.29-alpine`) rolls out.
+9. The app's audit trail lists the builds and deploys in order.
+10. Delete the app and the project.
+
+Not covered here: a private package (`IMAGE_NOT_PUBLIC`; the local registry has no auth, unit
+tests cover it) and a real run on GitHub, which is a manual check ([github.md](github.md#check-it-end-to-end)).
+
 Each run uses a random app name (`e2e-xxxxxx`) and removes everything through the API in
 its last steps. As a fallback (e.g. when a step fails), it also deletes its own namespace,
 after checking the namespace belongs to its project. If a prerequisite is missing (built
-apps including the dashboard, the cluster, Traefik), it fails right away and says what to run. When a step fails,
+apps including the dashboard, the cluster, Traefik, the local registry), it fails right away
+and says what to run. When a step fails,
 the API, worker, and dashboard logs are printed.
 
-A run takes about 40 seconds once the images are cached. CI runs it in the
+A run takes about a minute once the images are cached. CI runs it in the
 `cluster-e2e` job.
 
 Overrides: `E2E_API_PORT`, `E2E_WEB_PORT`, `KUBE_CONTEXT`, `APP_PUBLIC_PORT`.

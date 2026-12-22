@@ -25,4 +25,6 @@ export interface GithubAppConfig {
   privateKeyPath: string;
   /** Shared secret GitHub signs webhook bodies with. Never logged. */
   webhookSecret: string;
+  /** GitHub REST API origin (GITHUB_API_URL, default https://api.github.com; tests use a fake). */
+  apiUrl: string;
 }

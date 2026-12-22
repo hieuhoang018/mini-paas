@@ -28,7 +28,7 @@ pnpm db:migrate       # apply Prisma migrations
 pnpm check            # format, lint, typecheck, unit tests
 pnpm test:integration # DB, API, and worker tests (uses the separate minipaas_test DB)
 
-pnpm cluster:up       # create k3d cluster "minipaas" (host :8080 -> Traefik :80)
+pnpm cluster:up       # k3d cluster "minipaas" (host :8080 -> Traefik :80) + test registry :5050
 pnpm demo:deploy      # deploy nginx:alpine with a Service and Ingress
 pnpm demo:smoke       # curl it through Traefik and show logs
 open http://hello.localhost:8080
@@ -45,7 +45,7 @@ Cleanup:
 
 ```bash
 pnpm demo:clean       # remove only the demo resources
-pnpm cluster:down     # delete the k3d cluster
+pnpm cluster:down     # delete the k3d cluster and its test registry
 pnpm db:down          # stop PostgreSQL (data is kept in a Docker volume)
 ```
 
@@ -70,9 +70,11 @@ packages/github/              GitHub App auth, webhook checks and parsing, image
 packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
 tests/e2e/                    End-to-end test against the local cluster
 infra/local/k3d-config.yaml   Local cluster definition
+infra/local/registries.yaml   Lets the cluster pull from the local test registry
 infra/local/manifests/hello/  M0 demo: Namespace, Deployment, Service, Ingress
 docker-compose.yml            Local PostgreSQL
 scripts/                      Cluster and demo helpers (used by pnpm scripts and CI)
+templates/github/minipaas.yml Build workflow for apps deployed from GitHub (see docs/github.md)
 docs/                         Reader-facing documentation
 .github/workflows/ci.yml      Static checks, DB integration tests, k3d smoke + e2e
 ```

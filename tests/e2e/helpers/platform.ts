@@ -12,8 +12,14 @@ export interface Platform {
   stop(): Promise<void>;
 }
 
+export interface PlatformOptions {
+  /** Extra settings for the API, e.g. the GitHub App. */
+  apiEnv?: Record<string, string>;
+  workerEnv?: Record<string, string>;
+}
+
 /** Empties the test DB, then starts the real API and worker against it and the local cluster. */
-export async function startPlatform(): Promise<Platform> {
+export async function startPlatform(options: PlatformOptions = {}): Promise<Platform> {
   const databaseUrl = testDatabaseUrl();
   const prisma = createPrismaClient({ connectionString: databaseUrl });
   try {
@@ -31,12 +37,14 @@ export async function startPlatform(): Promise<Platform> {
     DEV_ADMIN_EMAIL: "e2e@localhost",
     KUBE_CONTEXT: E2E.kubeContext,
     LOG_LEVEL: "warn",
+    ...options.apiEnv,
   });
   const workerProcess = startProcess("worker", "apps/worker/dist/main.js", {
     DATABASE_URL: databaseUrl,
     KUBE_CONTEXT: E2E.kubeContext,
     WORKER_POLL_INTERVAL_MS: "500",
     LOG_LEVEL: "info",
+    ...options.workerEnv,
   });
   const processes = [apiProcess, workerProcess];
   const stop = async () => {

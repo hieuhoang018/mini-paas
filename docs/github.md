@@ -4,9 +4,9 @@ MiniPaaS can deploy an app from a GitHub repository. MiniPaaS never builds code 
 repository's own GitHub Actions workflow builds an image and pushes it to GHCR, and MiniPaaS
 deploys that image when a verified webhook says the build passed.
 
-> **Status (M3, in progress):** connecting GitHub, creating apps from a repository,
-> receiving build webhooks, and deploying successful builds work, in the API and the
-> dashboard. The workflow template and an end-to-end test come next.
+Setup, in order: [create the App](#what-you-need), [configure MiniPaaS](#configure-minipaas),
+[add the workflow](#add-the-workflow-to-your-repository), [connect and create an
+app](#connect-and-create-an-app).
 
 ## What you need
 
@@ -67,6 +67,28 @@ GITHUB_WEBHOOK_SECRET=<the same value as in the App's settings, 20+ characters>
 Without these variables the API runs normally; GitHub endpoints answer
 `503 GITHUB_NOT_CONFIGURED`.
 
+`GITHUB_API_URL` (default `https://api.github.com`) only exists so tests can use a fake
+GitHub; plain `http` is accepted on `127.0.0.1` only. Leave it unset.
+
+## Add the workflow to your repository
+
+MiniPaaS doesn't build anything: your repository's GitHub Actions workflow does. Copy
+[`templates/github/minipaas.yml`](../templates/github/minipaas.yml) to
+`.github/workflows/minipaas.yml` in your repository (that exact path: MiniPaaS ignores other
+workflows) and change `branches: [main]` if your app deploys from another branch. The
+repository needs a `Dockerfile` at its root.
+
+On each push the workflow builds the image for `linux/amd64` and `linux/arm64` and pushes
+`ghcr.io/<owner>/<repo>:<full commit sha>` with the repository's own `GITHUB_TOKEN`; it needs
+no secrets. If your cluster has only one architecture, remove the other one to build faster
+(keeping only amd64, also remove the QEMU step). The actions it uses are pinned to commit shas.
+
+**Package visibility.** MiniPaaS only pulls public images. A package pushed by the
+repository's own workflow gets the repository's visibility, so a public repository needs
+nothing more. For a private repository, make the package public once after the first run:
+your profile or organization → **Packages** → the package → **Package settings** → **Change
+visibility** → Public. Until then, builds show "Image not public" and nothing deploys.
+
 ## Connect and create an app
 
 In the dashboard:
@@ -114,3 +136,21 @@ build is never deployed over a newer one.
 
 Uninstalling the App or suspending it stops builds for its apps. Renaming a repository
 updates its apps, including their image path.
+
+## Check it end to end
+
+`pnpm test:e2e` covers this flow with a fake GitHub and a local registry
+([testing.md](testing.md#github-builds)). To check it against GitHub itself:
+
+1. Create the App ([settings](#app-settings)), start a smee channel, and set the four
+   variables. Start the API, worker, and dashboard, and the smee client.
+2. Create a public test repository with a small web server, a `Dockerfile`, and the
+   workflow. Install the App on it from **GitHub** in the dashboard.
+3. Create an app from the repository with its container port.
+4. Push a commit. The **Builds** tab shows the build running, then succeeded. (With a private
+   repository, the first build says "Image not public": make the package public, then push
+   again.)
+5. The build deploys: the deployment shows the commit and a `ghcr.io/…@sha256:…` image, and
+   the app answers at its URL.
+6. Push a commit that fails the workflow (e.g. a broken `Dockerfile`): the build fails and the
+   running version keeps serving.

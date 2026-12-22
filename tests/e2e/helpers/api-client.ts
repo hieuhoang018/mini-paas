@@ -4,12 +4,33 @@ export interface DeploymentView {
   id: string;
   status: "QUEUED" | "APPLYING" | "READY" | "FAILED" | "CANCELLED";
   image: string;
+  trigger: "MANUAL" | "GITHUB_BUILD";
+  commitSha: string | null;
+  build: { id: string; commitMessage: string | null; runUrl: string | null } | null;
   error: { code: string; message: string } | null;
+}
+
+export interface BuildView {
+  id: string;
+  status: "QUEUED" | "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+  commitSha: string;
+  imageDigest: string | null;
+  deployErrorCode: string | null;
+  deploymentId: string | null;
+}
+
+export interface InstallationView {
+  id: string;
+  githubInstallationId: string;
+  accountLogin: string;
 }
 
 export interface ApplicationView {
   id: string;
   slug: string;
+  image: string;
+  source: { type: "IMAGE" | "GITHUB" };
+  latestDeployment: { id: string } | null;
   hostname: string;
   url: string;
   status: string;
@@ -79,6 +100,16 @@ export function createApiClient(baseUrl = apiBaseUrl()) {
       call<{ items: EventView[] }>("GET", `/api/v1/applications/${applicationId}/events?limit=100`),
     getProjectEvents: (projectId: string) =>
       call<{ items: EventView[] }>("GET", `/api/v1/projects/${projectId}/events?limit=100`),
+    getInstallUrl: () => call<{ url: string }>("GET", "/api/v1/github/install-url"),
+    linkInstallation: (installationId: string, state: string) =>
+      call<InstallationView>("POST", "/api/v1/github/installations", { installationId, state }),
+    listRepositories: (installationId: string) =>
+      call<{ items: Array<{ id: string; fullName: string; defaultBranch: string }> }>(
+        "GET",
+        `/api/v1/github/installations/${installationId}/repositories`,
+      ),
+    listBuilds: (applicationId: string) =>
+      call<{ items: BuildView[] }>("GET", `/api/v1/applications/${applicationId}/builds`),
     getLogs: (applicationId: string, tail = 50) =>
       call<LogsView>("GET", `/api/v1/applications/${applicationId}/logs?tail=${tail}`),
   };

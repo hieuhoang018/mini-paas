@@ -52,8 +52,7 @@
   padding: 8px 12px;
 }
 
-.item,
-.treeItem {
+.item {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -68,42 +67,15 @@
     color var(--state-change);
 }
 
-.item:hover,
-.treeItem:hover {
+.item:hover {
   background: var(--surface-high);
   color: var(--text);
   text-decoration: none;
 }
 
-.item[aria-current="page"],
-.treeItem[aria-current="page"] {
+.item[aria-current="page"] {
   background: var(--surface-high);
   color: var(--text);
-}
-
-.treeItem[data-active] {
-  color: var(--text);
-}
-
-.tree {
-  margin: 2px 0 2px 16px;
-  padding: 0 0 0 8px;
-  list-style: none;
-  border-left: 1px solid var(--border);
-}
-
-.treeItem {
-  height: 28px;
-  gap: 8px;
-  font-weight: 400;
-}
-
-.treeLabel {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .foot {

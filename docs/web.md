@@ -35,7 +35,7 @@ server runs, so a built dashboard can point at any API without rebuilding.
 | `/github`                         | Linked GitHub accounts and their repositories, "Install GitHub App", and the App's permissions                    |
 | `/github/setup`                   | The GitHub App's setup URL: links the installation GitHub sends back, then confirms or explains why it couldn't   |
 
-The sidebar lists your projects and the current project's apps with status dots, shows
+The sidebar links to Projects (highlighted inside any project or app) and GitHub, shows
 whether the cluster is reachable (`GET /api/v1/cluster`, every 15s), and has the theme
 toggle (dark by default, light, remembered per browser).
 

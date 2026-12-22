@@ -17,7 +17,7 @@ export function createGithubIntegration(config: GithubAppConfig): GithubIntegrat
     throw new Error("GITHUB_APP_PRIVATE_KEY_PATH can't be read; check the path and permissions");
   }
   return {
-    client: createGithubAppClient({ appId: config.appId, privateKeyPem }),
+    client: createGithubAppClient({ appId: config.appId, privateKeyPem, baseUrl: config.apiUrl }),
     appSlug: config.appSlug,
     states: createInstallStateSigner(),
     webhookSecret: config.webhookSecret,

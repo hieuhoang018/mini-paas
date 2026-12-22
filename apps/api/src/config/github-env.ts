@@ -1,4 +1,4 @@
-import { parseRegistryUrl } from "@minipaas/github";
+import { parseGithubApiUrl, parseRegistryUrl } from "@minipaas/github";
 import type { GithubAppConfig } from "../types/config.types.js";
 
 const VARIABLES = [
@@ -36,6 +36,7 @@ export function loadGithubConfig(env: NodeJS.ProcessEnv): GithubAppConfig | null
     appSlug,
     privateKeyPath: env.GITHUB_APP_PRIVATE_KEY_PATH!.trim(),
     webhookSecret,
+    apiUrl: parseGithubApiUrl(env.GITHUB_API_URL),
   };
 }
 
