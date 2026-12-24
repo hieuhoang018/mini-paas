@@ -7,5 +7,5 @@ import type { CurrentUser } from "../types/user.types.js";
  */
 export async function ensureDevAdmin(users: UserRepository, email: string): Promise<CurrentUser> {
   const user = await users.ensureByEmail(email);
-  return { id: user.id, email: user.email, role: user.role };
+  return { id: user.id, email: user.email, displayName: user.displayName, role: user.role };
 }

@@ -41,7 +41,7 @@ describe("audit events", () => {
       "project.created",
     ]);
     expect(res.json().items[0]).toMatchObject({
-      actor: { id: alice.id, email: "alice@example.test" },
+      actor: { id: alice.id, name: "alice@example.test" },
       projectId: project.id,
       applicationId: app.id,
       deploymentId: queued.deploymentId,

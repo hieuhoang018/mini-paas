@@ -13,7 +13,7 @@ import { StatusBadge } from "../ui/status-badge";
 /** "GitHub build", or "admin@localhost" for the signed-in user's own deployments. */
 export function requesterLabel(deployment: DeploymentDto, me: UserDto | null): string {
   if (deployment.trigger === "GITHUB_BUILD") return "GitHub build";
-  return me && deployment.requestedById === me.id ? me.email : "Another user";
+  return me && deployment.requestedById === me.id ? me.name : "Another user";
 }
 
 export function ResourceUsageCard({ app }: { app: ApplicationDto }) {

@@ -1,6 +1,12 @@
+/// ADMIN manages users and can view and delete anyone's projects. DEVELOPER: own projects only.
 enum UserRole {
   ADMIN
-  USER
+  DEVELOPER
+}
+
+/// How an identity signs in. New login methods add a value here (ADR 0002).
+enum AuthProvider {
+  GITHUB
 }
 
 /// Summary for lists; derived from the latest deployment and observed cluster state.

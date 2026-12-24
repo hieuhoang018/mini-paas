@@ -59,7 +59,7 @@ export function makeEvent(overrides: Partial<AuditEventDto> = {}): AuditEventDto
   return {
     id: "e1",
     action: "deployment.queued",
-    actor: { id: "u1", email: "admin@localhost" },
+    actor: { id: "u1", name: "admin@localhost" },
     projectId: "p1",
     applicationId: APP_ID,
     deploymentId: "d1",

@@ -1,16 +1,23 @@
+/// A MiniPaaS account. Login methods live in `Identity`; everything else points here.
+/// Users are never hard-deleted: disabling one blocks sign-in and drops their sessions.
 model User {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  /// Identity from the auth provider; null until real login exists.
-  externalAuthId String?  @unique @map("external_auth_id")
-  email          String   @unique
-  role           UserRole @default(ADMIN)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id          String    @id @default(uuid(7)) @db.Uuid
+  /// Optional: GitHub doesn't always share an email. The dev admin is found by it.
+  email       String?   @unique
+  /// Shown in the dashboard; falls back to the identity's login when null.
+  displayName String?   @map("display_name")
+  role        UserRole  @default(DEVELOPER)
+  disabledAt  DateTime? @map("disabled_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   projects            Project[]
   deployments         Deployment[]
   auditEvents         AuditEvent[]
   githubInstallations GithubInstallation[]
+  identities          Identity[]
+  sessions            Session[]
+  invitesSent         Invite[]
 
   @@map("users")
 }

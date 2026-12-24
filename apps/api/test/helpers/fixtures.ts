@@ -5,11 +5,13 @@ import type { CurrentUser } from "../../src/types/user.types.js";
 export const ALICE: CurrentUser = {
   id: "0190a000-0000-7000-8000-00000000a11c",
   email: "alice@example.test",
+  displayName: null,
   role: "ADMIN",
 };
 export const BOB: CurrentUser = {
   id: "0190a000-0000-7000-8000-000000000b0b",
   email: "bob@example.test",
+  displayName: null,
   role: "ADMIN",
 };
 

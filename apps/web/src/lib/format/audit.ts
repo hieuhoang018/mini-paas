@@ -79,9 +79,9 @@ const FROM_GITHUB = new Set([
   "github.installation_unsuspended",
 ]);
 
-/** The user's email for their own actions, "GitHub" for webhook events, else "MiniPaaS". */
+/** The user's name for their own actions, "GitHub" for webhook events, else "MiniPaaS". */
 export const describeActor = (event: AuditEventDto): string =>
-  event.actor ? event.actor.email : FROM_GITHUB.has(event.action) ? "GitHub" : "MiniPaaS";
+  event.actor ? event.actor.name : FROM_GITHUB.has(event.action) ? "GitHub" : "MiniPaaS";
 
 /** Colour of the event's dot: outcomes by status, requests in the accent colour. */
 export function eventTone(event: AuditEventDto): StatusTone | "accent" {

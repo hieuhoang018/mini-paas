@@ -1,10 +1,63 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { PrismaClient } from "../../src/generated/prisma/client.js";
 
 const unique = () => randomUUID().slice(0, 8);
 
 export function createUser(prisma: PrismaClient) {
   return prisma.user.create({ data: { email: `user-${unique()}@example.test` } });
+}
+
+/** A user with no email, as a GitHub sign-in may create. */
+export function createUserWithoutEmail(prisma: PrismaClient) {
+  return prisma.user.create({ data: { displayName: `User ${unique()}` } });
+}
+
+export function createIdentity(
+  prisma: PrismaClient,
+  userId: string,
+  overrides: { providerUserId?: string; providerLogin?: string } = {},
+) {
+  return prisma.identity.create({
+    data: {
+      userId,
+      provider: "GITHUB",
+      providerUserId: overrides.providerUserId ?? String(githubId()),
+      providerLogin: overrides.providerLogin ?? `octo-${unique()}`,
+    },
+  });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A session with a random 32-byte token hash, expiring in 30 days unless set. */
+export function createSession(
+  prisma: PrismaClient,
+  userId: string,
+  overrides: { tokenHash?: Uint8Array<ArrayBuffer>; expiresAt?: Date } = {},
+) {
+  return prisma.session.create({
+    data: {
+      userId,
+      tokenHash: overrides.tokenHash ?? new Uint8Array(randomBytes(32)),
+      expiresAt: overrides.expiresAt ?? new Date(Date.now() + 30 * DAY_MS),
+    },
+  });
+}
+
+export function createInvite(
+  prisma: PrismaClient,
+  invitedById: string,
+  overrides: { providerUserId?: string; providerLogin?: string } = {},
+) {
+  return prisma.invite.create({
+    data: {
+      provider: "GITHUB",
+      providerUserId: overrides.providerUserId ?? String(githubId()),
+      providerLogin: overrides.providerLogin ?? `invitee-${unique()}`,
+      invitedById,
+      expiresAt: new Date(Date.now() + 7 * DAY_MS),
+    },
+  });
 }
 
 export function createProject(prisma: PrismaClient, ownerId: string, slug = `proj-${unique()}`) {

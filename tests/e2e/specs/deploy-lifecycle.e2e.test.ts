@@ -126,7 +126,7 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
       "deployment.queued",
       "application.created",
     ]);
-    expect(items.find((e) => e.action === "deployment.queued")?.actor?.email).toBe("e2e@localhost");
+    expect(items.find((e) => e.action === "deployment.queued")?.actor?.name).toBe("e2e@localhost");
     expect(items.find((e) => e.action === "deployment.failed")).toMatchObject({
       actor: null,
       metadata: { errorCode: "IMAGE_PULL_FAILED" },

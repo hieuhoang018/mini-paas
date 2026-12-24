@@ -18,6 +18,10 @@ Settings come from the root `.env` (see `.env.example`): `API_HOST`, `API_PORT`,
 `APP_DOMAIN`, `APP_PUBLIC_PORT`, `DEV_ADMIN_EMAIL`, and `KUBE_CONTEXT` (read-only cluster
 access for logs and runtime status; without it the API still starts and those return 503).
 
+`GET /api/v1/me` returns the caller: `{ "id", "name", "email", "role" }`. `name` is what the
+dashboard shows (display name, else email); `email` can be `null`; `role` is `ADMIN` or
+`DEVELOPER`. Every request is still the local admin until sign-in lands (M4a).
+
 ## Errors
 
 Every error has the same shape:
@@ -236,7 +240,8 @@ curl localhost:3001/api/v1/projects/$PROJECT_ID/events
 curl localhost:3001/api/v1/applications/$APP_ID/events
 ```
 
-Who did what, newest first, paginated like deployment history:
+Who did what, newest first, paginated like deployment history. `actor` is `{ "id", "name" }`
+for a user's action and `null` when the platform acted:
 
 ```json
 {

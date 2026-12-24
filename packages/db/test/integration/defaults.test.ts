@@ -12,9 +12,9 @@ beforeEach(() => resetDatabase(prisma));
 afterAll(() => prisma.$disconnect());
 
 describe("column defaults", () => {
-  it("new users are ADMIN with UUIDv7 ids", async () => {
+  it("new users are active DEVELOPERs with UUIDv7 ids", async () => {
     const user = await createUser(prisma);
-    expect(user.role).toBe("ADMIN");
+    expect(user).toMatchObject({ role: "DEVELOPER", disabledAt: null, displayName: null });
     expect(user.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/);
   });
 

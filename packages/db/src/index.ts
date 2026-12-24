@@ -14,14 +14,18 @@ export type {
   Build,
   Deployment,
   GithubInstallation,
+  Identity,
+  Invite,
   Job,
   Project,
+  Session,
   User,
   WebhookDelivery,
 } from "./generated/prisma/client.js";
 export {
   ApplicationSource,
   ApplicationStatus,
+  AuthProvider,
   BuildStatus,
   DeploymentErrorCode,
   DeploymentStatus,

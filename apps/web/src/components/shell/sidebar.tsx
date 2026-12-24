@@ -74,13 +74,15 @@ export function Sidebar({ me }: SidebarProps) {
           <ClusterChip />
           <div className={styles.user}>
             <span className={styles.avatar} aria-hidden="true">
-              {(me?.email ?? "?").slice(0, 1).toUpperCase()}
+              {(me?.name ?? "?").slice(0, 1).toUpperCase()}
             </span>
             <span className={styles.userText}>
               <span className={styles.userName}>
                 Local admin <span className={styles.dev}>Dev mode</span>
               </span>
-              <span className={`muted ${styles.userEmail}`}>{me?.email ?? "Not connected"}</span>
+              <span className={`muted ${styles.userEmail}`}>
+                {me ? (me.email ?? me.name) : "Not connected"}
+              </span>
             </span>
             <ThemeToggle />
           </div>

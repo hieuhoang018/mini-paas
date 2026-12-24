@@ -10,10 +10,15 @@ export type DeploymentStatus = "QUEUED" | "APPLYING" | "READY" | "FAILED" | "CAN
 export type DeploymentTrigger = "MANUAL" | "GITHUB_BUILD";
 export type BuildStatus = "QUEUED" | "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "CANCELLED";
 
+export type UserRole = "ADMIN" | "DEVELOPER";
+
 export interface UserDto {
   id: string;
-  email: string;
-  role: string;
+  /** What to show for this user: display name, else email, else "Unknown user". */
+  name: string;
+  /** Not every sign-in provider shares one. */
+  email: string | null;
+  role: UserRole;
 }
 
 export interface ProjectDto {
@@ -196,7 +201,7 @@ export interface AuditEventDto {
   id: string;
   action: string;
   /** Null when the platform acted (the worker). */
-  actor: { id: string; email: string } | null;
+  actor: { id: string; name: string } | null;
   projectId: string | null;
   applicationId: string | null;
   deploymentId: string | null;

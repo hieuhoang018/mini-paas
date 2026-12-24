@@ -48,7 +48,7 @@ export interface RuntimeView {
 
 export interface EventView {
   action: string;
-  actor: { email: string } | null;
+  actor: { name: string } | null;
   metadata: Record<string, unknown>;
 }
 

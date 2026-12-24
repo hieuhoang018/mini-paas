@@ -40,8 +40,9 @@ export function useIntegrationApp(
     await prisma.$disconnect();
   });
 
+  /** Admin, like every dev-auth user today; roles are enforced from M4a step 2. */
   async function createUser(email: string): Promise<CurrentUser> {
-    return prisma.user.create({ data: { email } });
+    return prisma.user.create({ data: { email, role: "ADMIN" } });
   }
 
   /** `app.inject` as the given user. */

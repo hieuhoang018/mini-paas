@@ -10,7 +10,7 @@ vi.mock("../../../src/lib/api/platform", () => ({
 
 const { Sidebar } = await import("../../../src/components/shell/sidebar");
 
-const me = { id: "u1", email: "admin@local", role: "ADMIN" };
+const me = { id: "u1", name: "admin@local", email: "admin@local", role: "ADMIN" as const };
 
 describe("Sidebar", () => {
   it("links to Projects and GitHub only, without listing projects", () => {

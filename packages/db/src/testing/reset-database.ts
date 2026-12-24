@@ -4,6 +4,6 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE "audit_events", "webhook_deliveries", "jobs", "builds", "deployments", "applications", ' +
-      '"github_installations", "projects", "users" CASCADE',
+      '"github_installations", "projects", "sessions", "identities", "invites", "users" CASCADE',
   );
 }

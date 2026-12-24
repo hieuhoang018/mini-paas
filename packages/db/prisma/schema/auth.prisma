@@ -1,0 +1,56 @@
+/// One way a user signs in, e.g. their GitHub account. Matched by the provider's stable id,
+/// never by email or login (logins can be renamed and reused).
+model Identity {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  provider       AuthProvider
+  /// The provider's stable account id, as text (GitHub's numeric user id).
+  providerUserId String       @map("provider_user_id")
+  /// Current username at the provider, lowercase (CHECK). Updated on each sign-in.
+  providerLogin  String       @map("provider_login")
+  lastSignInAt   DateTime?    @map("last_sign_in_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("identities")
+}
+
+/// A signed-in browser. Only the SHA-256 of the cookie token is stored (32 bytes, CHECK).
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tokenHash  Bytes    @unique @map("token_hash")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Idle timeout is measured from here; written at most every few minutes.
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  /// Absolute expiry, fixed at sign-in.
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// A pending invitation. The provider id is resolved when the invite is made; the row is
+/// deleted when it is accepted or revoked.
+model Invite {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  provider       AuthProvider
+  providerUserId String       @map("provider_user_id")
+  /// Lowercase (CHECK); for display and lookups by login.
+  providerLogin  String       @map("provider_login")
+  role           UserRole     @default(DEVELOPER)
+  invitedById    String       @map("invited_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime     @map("expires_at") @db.Timestamptz(3)
+
+  invitedBy User @relation(fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@unique([provider, providerUserId])
+  @@map("invites")
+}

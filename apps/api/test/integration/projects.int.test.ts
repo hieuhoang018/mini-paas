@@ -13,7 +13,12 @@ describe("projects API", () => {
   it("returns the current user", async () => {
     const alice = await ctx.createUser("alice@example.test");
     const res = await ctx.as(alice)({ method: "GET", url: "/api/v1/me" });
-    expect(res.json()).toEqual({ id: alice.id, email: "alice@example.test", role: "ADMIN" });
+    expect(res.json()).toEqual({
+      id: alice.id,
+      name: "alice@example.test",
+      email: "alice@example.test",
+      role: "ADMIN",
+    });
   });
 
   it("creates, lists, and fetches a project", async () => {
