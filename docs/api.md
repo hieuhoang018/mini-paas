@@ -21,14 +21,15 @@ Settings come from the root `.env` (see `.env.example`): `API_HOST`, `API_PORT`,
 `DEV_ADMIN_EMAIL`, and `KUBE_CONTEXT` (read-only cluster access for logs and runtime status;
 without it the API still starts and those return 503).
 
-`GET /api/v1/me` returns the caller: `{ "id", "name", "email", "role" }`. `name` is what the
-dashboard shows (display name, else GitHub username or email); `email` can be `null`; `role`
-is `ADMIN` or `DEVELOPER`.
+`GET /api/v1/me` returns the caller: `{ "id", "name", "email", "role", "githubLogin",
+"authMode" }`. `name` is what the dashboard shows (display name, else GitHub username or
+email); `email` can be `null`; `role` is `ADMIN` or `DEVELOPER`; `githubLogin` is the GitHub
+username they sign in with (`null` for the dev admin); `authMode` is `dev` or `github`.
 
 **Who sees what:** developers see only their own projects; anyone else's answer `404`, as if
 they didn't exist. Admins see and may delete every project and app, but adding apps to or
 deploying someone else's project answers `403 NOT_OWNER`. `ProjectDto.ownerId` tells the two
-apart.
+apart, and `ProjectDto.owner` (`{ "id", "name" }`) names the owner.
 
 ## Errors
 

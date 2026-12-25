@@ -8,7 +8,10 @@ import type {
   QueueDeploymentInput,
 } from "../../src/repositories/deployment.repository.js";
 import type { DeletionRepository } from "../../src/repositories/deletion.repository.js";
-import type { ProjectRepository } from "../../src/repositories/project.repository.js";
+import type {
+  ProjectRepository,
+  ProjectWithOwner,
+} from "../../src/repositories/project.repository.js";
 import type { Viewer } from "../../src/utils/access.js";
 import { makeApplication, makeDeployment } from "./fixtures.js";
 
@@ -16,11 +19,15 @@ const sees = (viewer: Viewer, ownerId: string) => viewer.role === "ADMIN" || vie
 
 /** In-memory stand-ins so services can be tested without a database. */
 export function fakeProjectRepository(seed: Project[] = []) {
-  const rows = [...seed];
+  const owned = (project: Project): ProjectWithOwner => ({
+    ...project,
+    owner: { id: project.ownerId, email: null, displayName: null },
+  });
+  const rows = seed.map(owned);
   const repo: ProjectRepository = {
     async create(data) {
       const now = new Date();
-      const project = { ...data, status: "ACTIVE" as const, createdAt: now, updatedAt: now };
+      const project = owned({ ...data, status: "ACTIVE", createdAt: now, updatedAt: now });
       rows.push(project);
       return project;
     },

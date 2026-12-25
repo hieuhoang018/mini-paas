@@ -16,8 +16,14 @@ export interface ProjectWithApps {
   apps: ApplicationDto[];
 }
 
+interface ProjectBrowserProps {
+  projects: ProjectWithApps[];
+  /** Admin "All" view: show each project's owner ("You" for this user id). */
+  ownerFor?: string;
+}
+
 /** Grid or list of projects with a name filter. */
-export function ProjectBrowser({ projects }: { projects: ProjectWithApps[] }) {
+export function ProjectBrowser({ projects, ownerFor }: ProjectBrowserProps) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
 
@@ -83,7 +89,7 @@ export function ProjectBrowser({ projects }: { projects: ProjectWithApps[] }) {
         <ul className={styles.list} data-view={view}>
           {shown.map(({ project, apps }) => (
             <li key={project.id}>
-              <ProjectCard project={project} apps={apps} />
+              <ProjectCard project={project} apps={apps} ownerFor={ownerFor} />
             </li>
           ))}
         </ul>
@@ -92,7 +98,7 @@ export function ProjectBrowser({ projects }: { projects: ProjectWithApps[] }) {
   );
 }
 
-function ProjectCard({ project, apps }: ProjectWithApps) {
+function ProjectCard({ project, apps, ownerFor }: ProjectWithApps & { ownerFor?: string }) {
   const deleting = project.status === "DELETING";
   const summary = deleting
     ? "Removing namespace"
@@ -112,6 +118,11 @@ function ProjectCard({ project, apps }: ProjectWithApps) {
         </h2>
         {deleting && <StatusBadge {...projectStatus(project.status)} />}
       </div>
+      {ownerFor && (
+        <p className={`muted ${styles.meta}`}>
+          Owner: {project.ownerId === ownerFor ? "You" : project.owner.name}
+        </p>
+      )}
       <p className={`mono muted ${styles.meta}`}>{project.namespace}</p>
       <p className={`mono muted ${styles.meta}`}>
         {apps.length} {apps.length === 1 ? "application" : "applications"} · {summary}

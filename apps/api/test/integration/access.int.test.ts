@@ -79,6 +79,7 @@ describe("access between users (§17 security tests)", () => {
     expect((await get(s.admin, "/api/v1/projects")).json().items).toEqual([]);
     const all = (await get(s.admin, "/api/v1/projects?all=true")).json().items;
     expect(all.map((p: { id: string }) => p.id)).toEqual([s.project.id]);
+    expect(all[0].owner).toEqual({ id: s.alice.id, name: s.alice.email });
     const res = await get(s.alice, "/api/v1/projects?all=true");
     expect(res.statusCode).toBe(403);
     expect(res.json().error.code).toBe("ADMIN_ONLY");

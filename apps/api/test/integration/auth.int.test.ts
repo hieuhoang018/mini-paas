@@ -125,7 +125,13 @@ describe("GitHub sign-in", () => {
     expect(cookie(callback, "mp_oauth")).toMatch(/Max-Age=0/);
 
     const res = await me(session);
-    expect(res.json()).toMatchObject({ name: "Octo Admin", email: null, role: "ADMIN" });
+    expect(res.json()).toMatchObject({
+      name: "Octo Admin",
+      email: null,
+      role: "ADMIN",
+      githubLogin: "octo-admin",
+      authMode: "github",
+    });
 
     // Only the hash is stored; the user token was exchanged once and revoked.
     const [row] = await prisma.session.findMany();

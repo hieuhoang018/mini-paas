@@ -3,13 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActivityList } from "@/components/activity/activity-list";
 import { AppsTable } from "@/components/projects/apps-table";
+import { NotOwnerNotice } from "@/components/projects/not-owner-notice";
 import { TopBar } from "@/components/shell/top-bar";
 import { AutoRefresh } from "@/components/ui/auto-refresh";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { listApplications } from "@/lib/api/applications";
 import { listProjectEvents } from "@/lib/api/observability";
 import { orNotFound } from "@/lib/api/or-not-found";
+import { getMe } from "@/lib/api/platform";
 import { getProject } from "@/lib/api/projects";
+import { notOwnerReason } from "@/lib/format/access";
 import { summarizeStatuses } from "@/lib/format/status";
 
 interface Props {
@@ -24,10 +27,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProjectPage({ params }: Props) {
   const { projectId } = await params;
   const project = await orNotFound(getProject(projectId));
-  const [{ items: apps }, events] = await Promise.all([
+  const [{ items: apps }, events, me] = await Promise.all([
     listApplications(projectId),
     listProjectEvents(projectId),
+    getMe(),
   ]);
+  const notOwner = notOwnerReason(project, me);
   const deleting = project.status === "DELETING";
   const changing =
     deleting || apps.some((a) => a.status === "DEPLOYING" || a.status === "DELETING");
@@ -47,6 +52,7 @@ export default async function ProjectPage({ params }: Props) {
             <StatusBadge label="Deleting" tone="removing" />
           </p>
         )}
+        <NotOwnerNotice project={project} me={me} />
         <div className="page-head" style={{ marginBottom: 0 }}>
           <div>
             <h1 className="page-title">
@@ -62,14 +68,27 @@ export default async function ProjectPage({ params }: Props) {
                 <Settings size={14} aria-hidden="true" />
                 Project settings
               </Link>
-              <Link
-                href={`/projects/${project.id}/apps/new`}
-                className="button"
-                data-variant="primary"
-              >
-                <Plus size={16} aria-hidden="true" />
-                Create application
-              </Link>
+              {notOwner ? (
+                <button
+                  type="button"
+                  className="button"
+                  data-variant="primary"
+                  disabled
+                  title={notOwner}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Create application
+                </button>
+              ) : (
+                <Link
+                  href={`/projects/${project.id}/apps/new`}
+                  className="button"
+                  data-variant="primary"
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Create application
+                </Link>
+              )}
             </div>
           )}
         </div>
@@ -80,7 +99,7 @@ export default async function ProjectPage({ params }: Props) {
           </h2>
           <AppsTable
             apps={apps}
-            createHref={deleting ? undefined : `/projects/${project.id}/apps/new`}
+            createHref={deleting || notOwner ? undefined : `/projects/${project.id}/apps/new`}
           />
         </section>
 

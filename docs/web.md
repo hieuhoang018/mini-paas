@@ -34,10 +34,18 @@ server runs, so a built dashboard can point at any API without rebuilding.
 | `/apps/:id/settings`              | Image, port, health check, CPU and memory ("Save and deploy"), GitHub source (read-only), the URL, and delete     |
 | `/github`                         | Linked GitHub accounts and their repositories, "Install GitHub App", and the App's permissions                    |
 | `/github/setup`                   | The GitHub App's setup URL: links the installation GitHub sends back, then confirms or explains why it couldn't   |
+| `/users`                          | Admins only: users (role, disable/enable, last sign-in), pending invites, and "Invite user"                       |
+| `/sign-in`                        | "Sign in with GitHub", with the reason when the last sign-in failed; skipped when you're already signed in        |
 
-The sidebar links to Projects (highlighted inside any project or app) and GitHub, shows
-whether the cluster is reachable (`GET /api/v1/cluster`, every 15s), and has the theme
-toggle (dark by default, light, remembered per browser).
+The sidebar links to Projects (highlighted inside any project or app), GitHub, and, for
+admins, Users. It shows whether the cluster is reachable (`GET /api/v1/cluster`, every 15s),
+who you are (name, `@login`, an Admin badge; in dev mode a "Dev mode" badge), a menu with
+"Sign out", and the theme toggle (dark by default, light, remembered per browser).
+
+Admins get a Mine / All switch on `/` that lists every user's projects with their owner. On
+someone else's project or app they see a notice, and "Create application", Deploy, Retry,
+Roll back, and "Save and deploy" are disabled: admins can view and delete, but only the owner
+changes a project ([auth.md](auth.md#roles)).
 
 Pages refresh by themselves while a deploy or deletion is in progress. Live health
 refreshes every 4s and followed logs every 3s; polling pauses while the tab is hidden.
@@ -53,25 +61,32 @@ can't be changed after creating the app.
 
 Not in the dashboard yet, because the platform doesn't support them: environment variables
 and secrets, custom domains, changing an app's GitHub repository or branch, usage metrics,
-renaming, quotas, users, and login.
+renaming, quotas, listing or revoking your other sessions.
 
 ## How it talks to the API
 
 - Pages are server components that call the API directly, so they render with data.
 - Forms and live panels run in the browser and call `/api/v1/...` on the dashboard's own
   origin; a route handler (`src/app/api/[...path]/route.ts`) forwards those calls to the
-  API, passing only the method, path, query, body, and content headers (no cookies). The
-  browser never needs the API's address, and no API or Kubernetes credentials reach it. If
-  the API is down, the proxy answers `502` with `API_UNREACHABLE`.
+  API. It passes the method, path, query, body, content headers, `Origin` (for the API's
+  CSRF check), `X-Forwarded-For` (for the sign-in rate limit), and only the `mp_session` and
+  `mp_oauth` cookies. Back to the browser it passes the status, body, `Location` (sign-in
+  redirects to GitHub and back), and `Set-Cookie`. The browser never needs the API's address,
+  and no API or Kubernetes credentials reach it. If the API is down, the proxy answers `502`
+  with `API_UNREACHABLE`.
+- Server components send the session cookie of the request they're rendering, and nothing
+  else.
 - Response types come from `@minipaas/contracts`, the same package the API's mappers use,
   so a changed response shape fails the dashboard's typecheck.
 - Errors are shown with the API's own `message` (which never contains internals) or with
   the dashboard's wording if the API can't be reached. Validation errors appear next to the
   field they belong to.
 
-The dashboard works with dev auth (`AUTH_MODE=dev`), where everyone is the local admin. The
-API already supports GitHub sign-in ([auth.md](auth.md)); the dashboard's sign-in page and
-cookie forwarding come in the next step.
+Every page except `/sign-in` lives in the `app/(dashboard)/` route group, whose layout asks
+the API who you are (`GET /api/v1/me`) and redirects to `/sign-in` without a session. A
+session that ends while a page is open (a `401` in the browser) also goes to `/sign-in`.
+In dev mode (`AUTH_MODE=dev`) everyone is the local admin, so the sign-in page never shows.
+Setting up GitHub sign-in: [auth.md](auth.md).
 
 ## Design
 
@@ -85,11 +100,13 @@ CSS modules next to each component.
 
 ```text
 apps/web/src/
-  app/              routes only: a page.tsx per route, layouts, not-found, error, and the
-                    api/ proxy route
-  components/       shell/ (sidebar, top bar, theme), ui/ (shared pieces), and one folder per
-                    feature: projects, applications, deployments, logs, activity
+  app/              routes only: (dashboard)/ (every signed-in page, its layout, not-found,
+                    error), sign-in/, and the api/ proxy route
+  components/       shell/ (sidebar, user menu, top bar, theme), ui/ (shared pieces), and one
+                    folder per feature: projects, applications, deployments, logs, activity,
+                    github, users, auth
   lib/api/          typed API calls, one file per resource; http.ts, api-error.ts, proxy.ts
+  lib/auth/         the API's cookie names and the proxy's cookie filter
   lib/format/       pure display helpers (time, status, ids, resources, audit, failure hints)
   hooks/            use-polling.ts
 apps/web/test/      mirrors src/ (Vitest, jsdom, Testing Library, user-event)

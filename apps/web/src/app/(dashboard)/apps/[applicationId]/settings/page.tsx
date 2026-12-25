@@ -7,6 +7,9 @@ import { getApplication } from "@/lib/api/applications";
 import { listBuilds } from "@/lib/api/builds";
 import { orNotFound } from "@/lib/api/or-not-found";
 import { isActiveDeployment } from "@/lib/format/status";
+import { getMe } from "@/lib/api/platform";
+import { getProject } from "@/lib/api/projects";
+import { notOwnerReason } from "@/lib/format/access";
 
 interface Props {
   params: Promise<{ applicationId: string }>;
@@ -24,7 +27,10 @@ export default async function AppSettingsPage({ params }: Props) {
     );
   }
   const deploying = app.latestDeployment ? isActiveDeployment(app.latestDeployment.status) : false;
-  const locked = deploying ? "Wait for the current deployment to finish." : undefined;
+  const [project, me] = await Promise.all([getProject(app.projectId), getMe()]);
+  const locked =
+    notOwnerReason(project, me) ??
+    (deploying ? "Wait for the current deployment to finish." : undefined);
   const latestBuild =
     app.source.type === "GITHUB"
       ? ((await listBuilds(app.id, undefined, 1)).items[0] ?? null)

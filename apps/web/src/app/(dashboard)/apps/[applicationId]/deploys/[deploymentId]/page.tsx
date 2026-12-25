@@ -13,6 +13,8 @@ import { getApplication } from "@/lib/api/applications";
 import { getDeployment } from "@/lib/api/deployments";
 import { orNotFound } from "@/lib/api/or-not-found";
 import { getMe } from "@/lib/api/platform";
+import { getProject } from "@/lib/api/projects";
+import { notOwnerReason } from "@/lib/format/access";
 import { digestOf, shortImage, shortSha } from "@/lib/format/commits";
 import { shortDeploymentId } from "@/lib/format/ids";
 import { formatResources } from "@/lib/format/resources";
@@ -35,10 +37,13 @@ export default async function DeploymentPage({ params }: Props) {
     getMe().catch(() => null),
   ]);
   if (deployment.applicationId !== app.id) notFound();
+  const project = await getProject(app.projectId);
 
   const active = isActiveDeployment(deployment.status);
+  // Admins viewing someone else's app can't deploy it, so retry and rollback stay off too.
   const appBusy =
     app.status === "DELETING" ||
+    notOwnerReason(project, me) !== undefined ||
     (app.latestDeployment ? isActiveDeployment(app.latestDeployment.status) : false);
 
   return (

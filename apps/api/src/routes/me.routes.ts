@@ -1,6 +1,11 @@
+import type { AuthMode } from "@minipaas/contracts";
 import type { FastifyPluginAsync } from "fastify";
-import { toUserDto } from "../mappers/user.mapper.js";
+import { toMeDto } from "../mappers/user.mapper.js";
+import type { MeService } from "../services/me.service.js";
 
-export const meRoutes: FastifyPluginAsync = async (app) => {
-  app.get("/me", async (request) => toUserDto(request.currentUser));
+export const meRoutes: FastifyPluginAsync<{ me: MeService; authMode: AuthMode }> = async (
+  app,
+  { me, authMode },
+) => {
+  app.get("/me", async (request) => toMeDto(await me.me(request.currentUser), authMode));
 };

@@ -42,6 +42,7 @@ export function useIntegrationApp(
       },
       // Header auth stands in for sessions; sign-in itself is covered by auth.int.test.ts.
       auth: {
+        mode: "github",
         isAllowedOrigin: devOriginPolicy,
         routes: {
           github: null,

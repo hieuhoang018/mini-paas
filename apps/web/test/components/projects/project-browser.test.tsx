@@ -14,6 +14,7 @@ const project = (over: Partial<ProjectDto>): ProjectDto => ({
   name: "Demo Shop",
   slug: "demo-shop",
   ownerId: "u1",
+  owner: { id: "u1", name: "Ada" },
   namespace: "mp-01a21d882f0b",
   status: "ACTIVE",
   createdAt: "2026-11-28T09:00:00.000Z",
@@ -48,5 +49,28 @@ describe("ProjectBrowser", () => {
     await userEvent.type(screen.getByLabelText("Filter projects"), "bill");
     expect(screen.queryByText("Demo Shop")).not.toBeInTheDocument();
     expect(screen.getByText("Billing")).toBeInTheDocument();
+  });
+
+  it("shows owners only in the admin's All view", () => {
+    const mine = project({});
+    const theirs = project({
+      id: "p2",
+      name: "Billing",
+      slug: "billing",
+      ownerId: "u2",
+      owner: { id: "u2", name: "Grace" },
+    });
+    const { unmount } = renderWithShell(
+      <ProjectBrowser
+        projects={[mine, theirs].map((p) => ({ project: p, apps: [] }))}
+        ownerFor="u1"
+      />,
+    );
+    expect(screen.getByText("Owner: You")).toBeInTheDocument();
+    expect(screen.getByText("Owner: Grace")).toBeInTheDocument();
+    unmount();
+
+    renderWithShell(<ProjectBrowser projects={[{ project: mine, apps: [] }]} />);
+    expect(screen.queryByText(/Owner:/)).toBeNull();
   });
 });

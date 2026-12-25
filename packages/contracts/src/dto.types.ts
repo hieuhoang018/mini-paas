@@ -21,6 +21,17 @@ export interface UserDto {
   role: UserRole;
 }
 
+/** `dev`: everyone is the local admin (loopback only). `github`: invite-only GitHub sign-in. */
+export type AuthMode = "dev" | "github";
+
+/** The signed-in user (`GET /me`). */
+export interface MeDto extends UserDto {
+  /** GitHub username they sign in with; null for the dev admin. */
+  githubLogin: string | null;
+  /** Dev mode has no sign-out. */
+  authMode: AuthMode;
+}
+
 /** A user as admins see them (`GET /users`). */
 export interface UserSummaryDto extends UserDto {
   /** GitHub username they sign in with; null for the dev admin. */
@@ -46,6 +57,7 @@ export interface ProjectDto {
   slug: string;
   /** Compare with `/me` to tell an admin's view of someone else's project. */
   ownerId: string;
+  owner: { id: string; name: string };
   namespace: string;
   status: ProjectStatus;
   createdAt: string;

@@ -5,8 +5,8 @@ GitHub App that builds their code; signing in grants no repository access (that 
 from installing the App, see [github.md](github.md)). Other sign-in methods can be added later
 without changing accounts.
 
-> **Status:** the API side is done. The dashboard's sign-in page, user menu, and Users page
-> come next (M4a step 3); until then the dashboard only works with dev auth.
+> **Status:** done in the API and the dashboard (sign-in page, user menu with sign-out, admin
+> Users page). Not yet tried against a real GitHub App: follow the setup below.
 
 ## Modes
 
@@ -37,7 +37,9 @@ mode (see [CSRF](#csrf)).
    BOOTSTRAP_ADMIN_GITHUB_LOGIN=your-login # becomes the first admin
    ```
 
-3. Restart the API and sign in as `BOOTSTRAP_ADMIN_GITHUB_LOGIN`. That account becomes an
+3. Restart the API and the dashboard, open `http://localhost:3000` (the same origin as
+   `DASHBOARD_ORIGIN`; `127.0.0.1` would be a different origin), and sign in as
+   `BOOTSTRAP_ADMIN_GITHUB_LOGIN`. That account becomes an
    admin. The variable only works while there is no active admin, so it does nothing once
    you've signed in (a renamed or reused GitHub login can't take it over later).
 
@@ -50,8 +52,8 @@ pnpm auth:claim-dev-data your-login
 
 ## Inviting people
 
-Only invited people can sign in. An admin invites a GitHub username with a role
-(`POST /api/v1/invites`, see [api.md](api.md#users-and-invites)). MiniPaaS looks the username
+Only invited people can sign in. An admin invites a GitHub username with a role on the
+dashboard's Users page (`POST /api/v1/invites`, see [api.md](api.md#users-and-invites)). MiniPaaS looks the username
 up on GitHub at that moment and stores GitHub's numeric user id, so the invite stays with
 that account even if the name changes hands. Invites last 7 days and are used up by the first
 sign-in. Anyone else who signs in is refused and nothing is created for them.

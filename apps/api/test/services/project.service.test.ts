@@ -49,7 +49,7 @@ describe("ProjectService", () => {
     const project = makeProject({ ownerId: ALICE.id });
     const { repo } = fakeProjectRepository([project]);
     const service = createProjectService({ projects: repo, deletions });
-    await expect(service.get(ALICE, project.id)).resolves.toEqual(project);
+    await expect(service.get(ALICE, project.id)).resolves.toMatchObject(project);
     await expect(service.get(BOB, project.id)).rejects.toThrow(NotFoundError);
     await expect(service.list(BOB)).resolves.toEqual([]);
   });

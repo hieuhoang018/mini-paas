@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/applications/app-header";
 import { AppTabs } from "@/components/applications/app-tabs";
+import { NotOwnerNotice } from "@/components/projects/not-owner-notice";
 import { TopBar } from "@/components/shell/top-bar";
 import { AutoRefresh } from "@/components/ui/auto-refresh";
 import { getApplication } from "@/lib/api/applications";
 import { orNotFound } from "@/lib/api/or-not-found";
+import { getMe } from "@/lib/api/platform";
 import { getProject } from "@/lib/api/projects";
+import { notOwnerReason } from "@/lib/format/access";
 import { isActiveDeployment } from "@/lib/format/status";
 
 interface Props {
@@ -17,7 +20,7 @@ interface Props {
 export default async function AppLayout({ children, params }: Props) {
   const { applicationId } = await params;
   const app = await orNotFound(getApplication(applicationId));
-  const project = await getProject(app.projectId);
+  const [project, me] = await Promise.all([getProject(app.projectId), getMe()]);
   const changing =
     app.status === "DELETING" ||
     (app.latestDeployment ? isActiveDeployment(app.latestDeployment.status) : false);
@@ -33,7 +36,10 @@ export default async function AppLayout({ children, params }: Props) {
       />
       <main className="content">
         <AutoRefresh active={changing} />
-        <AppHeader app={app} />
+        <div style={{ marginBottom: 20 }}>
+          <NotOwnerNotice project={project} me={me} />
+        </div>
+        <AppHeader app={app} notOwnerReason={notOwnerReason(project, me)} />
         <AppTabs applicationId={app.id} builds={app.source.type === "GITHUB"} />
         {children}
       </main>

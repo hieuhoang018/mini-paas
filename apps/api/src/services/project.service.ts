@@ -1,20 +1,19 @@
-import type { Project } from "@minipaas/db";
 import { projectNamespaceName } from "@minipaas/kubernetes";
 import { v7 as uuidv7 } from "uuid";
 import { ConfirmationError } from "../errors/confirmation.error.js";
 import { NotFoundError } from "../errors/not-found.error.js";
 import type { DeletionRepository } from "../repositories/deletion.repository.js";
-import type { ProjectRepository } from "../repositories/project.repository.js";
+import type { ProjectRepository, ProjectWithOwner } from "../repositories/project.repository.js";
 import type { CreateProjectBody } from "../schemas/project.schemas.js";
 import type { CurrentUser } from "../types/user.types.js";
 import { assertAdmin } from "../utils/access.js";
 import { resolveSlug } from "./slug.service.js";
 
 export interface ProjectService {
-  create(user: CurrentUser, input: CreateProjectBody): Promise<Project>;
+  create(user: CurrentUser, input: CreateProjectBody): Promise<ProjectWithOwner>;
   /** The user's own projects; with `all`, every user's (admins only). */
-  list(user: CurrentUser, options?: { all?: boolean }): Promise<Project[]>;
-  get(user: CurrentUser, projectId: string): Promise<Project>;
+  list(user: CurrentUser, options?: { all?: boolean }): Promise<ProjectWithOwner[]>;
+  get(user: CurrentUser, projectId: string): Promise<ProjectWithOwner>;
   /**
    * Queues deletion of an empty project (namespace included). `confirm` must be its slug.
    * Admins may delete anyone's project.

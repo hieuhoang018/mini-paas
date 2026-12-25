@@ -7,16 +7,24 @@ import { CopyButton } from "../ui/copy-button";
 import { StatusBadge } from "../ui/status-badge";
 import { DeployButton } from "./deploy-dialog";
 
-export function AppHeader({ app }: { app: ApplicationDto }) {
+interface AppHeaderProps {
+  app: ApplicationDto;
+  /** Set when the viewer is an admin looking at someone else's app. */
+  notOwnerReason?: string;
+}
+
+export function AppHeader({ app, notOwnerReason }: AppHeaderProps) {
   const deploying = app.latestDeployment ? isActiveDeployment(app.latestDeployment.status) : false;
   const deleting = app.status === "DELETING";
   const github = app.source.type === "GITHUB" ? app.source : null;
   const image = redeployImage(app);
-  const disabledReason = deploying
-    ? "A deployment is in progress."
-    : github && !image
-      ? `Push to ${github.branch} to deploy.`
-      : undefined;
+  const disabledReason = notOwnerReason
+    ? notOwnerReason
+    : deploying
+      ? "A deployment is in progress."
+      : github && !image
+        ? `Push to ${github.branch} to deploy.`
+        : undefined;
   return (
     <>
       {deleting && (

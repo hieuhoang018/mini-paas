@@ -23,7 +23,13 @@
   background: var(--surface-low);
 }
 
-.toggle [aria-pressed="true"] {
+.toggle :global(.button) {
+  height: 26px;
+  padding: 0 10px;
+}
+
+.toggle [aria-pressed="true"],
+.toggle [aria-current="page"] {
   background: var(--surface-high);
   color: var(--text);
 }

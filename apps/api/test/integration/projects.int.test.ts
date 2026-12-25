@@ -18,6 +18,8 @@ describe("projects API", () => {
       name: "alice@example.test",
       email: "alice@example.test",
       role: "DEVELOPER",
+      githubLogin: null,
+      authMode: "github",
     });
   });
 

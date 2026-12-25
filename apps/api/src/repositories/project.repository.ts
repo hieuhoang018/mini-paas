@@ -3,18 +3,26 @@ import {
   uniqueViolationConstraint,
   type PrismaClient,
   type Project,
+  type User,
 } from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
 import type { NewProject } from "../types/project.types.js";
 import { projectScope, type Viewer } from "../utils/access.js";
 
+/** A project with what the dashboard shows about its owner. */
+export type ProjectWithOwner = Project & {
+  owner: Pick<User, "id" | "email" | "displayName">;
+};
+
+const withOwner = { owner: { select: { id: true, email: true, displayName: true } } } as const;
+
 export interface ProjectRepository {
-  create(data: NewProject): Promise<Project>;
-  listByOwner(ownerId: string): Promise<Project[]>;
+  create(data: NewProject): Promise<ProjectWithOwner>;
+  listByOwner(ownerId: string): Promise<ProjectWithOwner[]>;
   /** Every user's projects (admins). */
-  listAll(): Promise<Project[]>;
+  listAll(): Promise<ProjectWithOwner[]>;
   /** Null when the project doesn't exist or the viewer may not see it (admins see all). */
-  findVisible(id: string, viewer: Viewer): Promise<Project | null>;
+  findVisible(id: string, viewer: Viewer): Promise<ProjectWithOwner | null>;
 }
 
 export function createProjectRepository(prisma: PrismaClient): ProjectRepository {
@@ -22,7 +30,7 @@ export function createProjectRepository(prisma: PrismaClient): ProjectRepository
     async create(data) {
       try {
         return await prisma.$transaction(async (tx) => {
-          const project = await tx.project.create({ data });
+          const project = await tx.project.create({ data, include: withOwner });
           await recordAuditEvent(tx, {
             action: "project.created",
             actorId: data.ownerId,
@@ -43,11 +51,15 @@ export function createProjectRepository(prisma: PrismaClient): ProjectRepository
     },
 
     listByOwner: (ownerId) =>
-      prisma.project.findMany({ where: { ownerId }, orderBy: { createdAt: "asc" } }),
+      prisma.project.findMany({
+        where: { ownerId },
+        include: withOwner,
+        orderBy: { createdAt: "asc" },
+      }),
 
-    listAll: () => prisma.project.findMany({ orderBy: { createdAt: "asc" } }),
+    listAll: () => prisma.project.findMany({ include: withOwner, orderBy: { createdAt: "asc" } }),
 
     findVisible: (id, viewer) =>
-      prisma.project.findFirst({ where: { id, ...projectScope(viewer) } }),
+      prisma.project.findFirst({ where: { id, ...projectScope(viewer) }, include: withOwner }),
   };
 }

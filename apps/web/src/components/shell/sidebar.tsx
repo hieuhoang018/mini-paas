@@ -1,17 +1,18 @@
 "use client";
 
-import type { UserDto } from "@minipaas/contracts";
-import { Folder, GitBranch, X } from "lucide-react";
+import type { MeDto } from "@minipaas/contracts";
+import { Folder, GitBranch, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { ClusterChip } from "./cluster-chip";
 import { useShell } from "./shell-context";
 import { ThemeToggle } from "./theme-toggle";
+import { UserMenu } from "./user-menu";
 import styles from "./sidebar.module.css";
 
 interface SidebarProps {
-  me: UserDto | null;
+  me: MeDto | null;
 }
 
 export function Sidebar({ me }: SidebarProps) {
@@ -68,22 +69,22 @@ export function Sidebar({ me }: SidebarProps) {
             <GitBranch size={16} aria-hidden="true" />
             GitHub
           </Link>
+          {me?.role === "ADMIN" && (
+            <Link
+              href="/users"
+              className={styles.item}
+              aria-current={pathname.startsWith("/users") ? "page" : undefined}
+            >
+              <Users size={16} aria-hidden="true" />
+              Users
+            </Link>
+          )}
         </nav>
 
         <div className={styles.foot}>
           <ClusterChip />
-          <div className={styles.user}>
-            <span className={styles.avatar} aria-hidden="true">
-              {(me?.name ?? "?").slice(0, 1).toUpperCase()}
-            </span>
-            <span className={styles.userText}>
-              <span className={styles.userName}>
-                Local admin <span className={styles.dev}>Dev mode</span>
-              </span>
-              <span className={`muted ${styles.userEmail}`}>
-                {me ? (me.email ?? me.name) : "Not connected"}
-              </span>
-            </span>
+          <div className={styles.account}>
+            <UserMenu me={me} />
             <ThemeToggle />
           </div>
         </div>

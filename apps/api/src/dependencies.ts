@@ -8,6 +8,7 @@ import { createSessionRepository } from "./repositories/session.repository.js";
 import { createUserRepository } from "./repositories/user.repository.js";
 import { createAuthService } from "./services/auth.service.js";
 import { createSessionService, type SessionService } from "./services/session.service.js";
+import { createMeService } from "./services/me.service.js";
 import { createUserAdminService } from "./services/user-admin.service.js";
 import type { ApiAuth } from "./types/api.types.js";
 import type { AuthConfig } from "./types/config.types.js";
@@ -51,6 +52,7 @@ export function createServices(
   githubUsers: Pick<GithubOAuthClient, "findUserByLogin"> | null = null,
 ): ApiServices {
   const projects = createProjectRepository(prisma);
+  const users = createUserRepository(prisma);
   const applications = createApplicationRepository(prisma);
   const deployments = createDeploymentRepository(prisma);
   const deletions = createDeletionRepository(prisma);
@@ -83,8 +85,9 @@ export function createServices(
       integration: github,
       registryHost,
     }),
+    me: createMeService({ users }),
     users: createUserAdminService({
-      users: createUserRepository(prisma),
+      users,
       invites: createInviteRepository(prisma),
       githubUsers,
     }),
@@ -116,6 +119,7 @@ export function createAuth(
     if (!devAdmin) throw new Error("dev auth needs the local admin");
     return {
       auth: {
+        mode: "dev",
         isAllowedOrigin: devOriginPolicy,
         routes: {
           github: null,
@@ -146,6 +150,7 @@ export function createAuth(
   });
   return {
     auth: {
+      mode: "github",
       isAllowedOrigin: exactOriginPolicy(config.dashboardOrigin),
       routes: {
         github,

@@ -30,6 +30,22 @@ describe("apiRequest", () => {
     expect(init.headers).toEqual({ "content-type": "application/json" });
   });
 
+  it("returns nothing for 204", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    );
+    await expect(apiRequest("/invites/i1", { method: "DELETE" })).resolves.toBeUndefined();
+  });
+
+  it("sends the browser to sign-in when the session has ended", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    respond(401, { error: { code: "UNAUTHORIZED", message: "Sign in to continue" } });
+    await expect(apiRequest("/projects")).rejects.toMatchObject({ status: 401 });
+    expect(assign).toHaveBeenCalledWith("/sign-in");
+  });
+
   it("turns an error body into an ApiError", async () => {
     respond(409, { error: { code: "SLUG_TAKEN", message: "That name is taken" } });
     await expect(apiRequest("/projects")).rejects.toMatchObject({

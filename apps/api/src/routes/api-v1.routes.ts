@@ -28,7 +28,7 @@ export const apiV1Routes: FastifyPluginAsync<ApiV1Options> = async (
 
   await app.register(async (authenticated) => {
     registerCurrentUser(authenticated, resolveUser);
-    await authenticated.register(meRoutes);
+    await authenticated.register(meRoutes, { me: services.me, authMode: auth.mode });
     await authenticated.register(projectRoutes, { projects: services.projects });
     await authenticated.register(applicationRoutes, { applications: services.applications });
     await authenticated.register(deploymentRoutes, { deployments: services.deployments });

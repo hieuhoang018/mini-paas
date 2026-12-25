@@ -6,7 +6,9 @@ export interface CreateProjectInput {
   slug?: string;
 }
 
-export const listProjects = () => apiRequest<ListDto<ProjectDto>>("/projects");
+/** Your own projects; with `all`, every user's (admins only). */
+export const listProjects = (options: { all?: boolean } = {}) =>
+  apiRequest<ListDto<ProjectDto>>("/projects", { query: { all: options.all || undefined } });
 
 export const getProject = (projectId: string) => apiRequest<ProjectDto>(`/projects/${projectId}`);
 

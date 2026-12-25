@@ -1,3 +1,4 @@
+import type { AuthMode } from "@minipaas/contracts";
 import type { ResolveUser } from "../plugins/current-user.plugin.js";
 import type { AuthRoutesOptions } from "../routes/auth.routes.js";
 import type { ApplicationService } from "../services/application.service.js";
@@ -8,6 +9,7 @@ import type { DeploymentService } from "../services/deployment.service.js";
 import type { GithubWebhookService } from "../services/github-webhook.service.js";
 import type { GithubService } from "../services/github.service.js";
 import type { LogService } from "../services/log.service.js";
+import type { MeService } from "../services/me.service.js";
 import type { ProjectService } from "../services/project.service.js";
 import type { RuntimeService } from "../services/runtime.service.js";
 import type { UserAdminService } from "../services/user-admin.service.js";
@@ -25,10 +27,12 @@ export interface ApiServices {
   github: GithubService;
   webhooks: GithubWebhookService;
   users: UserAdminService;
+  me: MeService;
 }
 
 /** How /api/v1 authenticates: built by `createAuth` from AUTH_MODE. */
 export interface ApiAuth {
+  mode: AuthMode;
   /** Same-origin rule for state-changing requests (CSRF). */
   isAllowedOrigin: OriginPolicy;
   routes: AuthRoutesOptions;
