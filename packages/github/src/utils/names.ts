@@ -22,6 +22,13 @@ export function isBranchName(value: string): boolean {
   return value.split("/").every((part) => !part.startsWith(".") && !part.endsWith(".lock"));
 }
 
+/**
+ * A GitHub username: letters, digits, and hyphens, not starting with one, up to 39 characters.
+ * Looser than GitHub's rules for new accounts (some older logins end in or double a hyphen).
+ * Safe to put in an API path.
+ */
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
+export const isGithubLogin = (value: string): boolean => LOGIN.test(value);
 export const isRepositoryFullName = (value: string): boolean => FULL_NAME.test(value);
 export const isOciRepository = (value: string): boolean => OCI_REPOSITORY.test(value);
 export const isOciTag = (value: string): boolean => OCI_TAG.test(value);

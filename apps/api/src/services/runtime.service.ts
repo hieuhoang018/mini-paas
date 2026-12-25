@@ -26,9 +26,9 @@ export function createRuntimeService({
 }: RuntimeServiceDeps): RuntimeService {
   return {
     async getAppRuntime(user, applicationId) {
-      const app = await applications.findByIdForOwner(applicationId, user.id);
+      const app = await applications.findVisible(applicationId, user);
       if (!app) throw new NotFoundError("Application");
-      const project = await projects.findByIdForOwner(app.projectId, user.id);
+      const project = await projects.findVisible(app.projectId, user);
       if (!project) throw new NotFoundError("Application");
       if (!cluster) throw clusterUnavailable("Runtime status is");
 

@@ -18,7 +18,15 @@ export type AuditAction =
   | "build.not_deployed"
   | "deployment.queued"
   | "deployment.ready"
-  | "deployment.failed";
+  | "deployment.failed"
+  | "auth.signed_in"
+  | "auth.signed_out"
+  | "auth.sign_in_refused"
+  | "user.invited"
+  | "user.invite_revoked"
+  | "user.role_changed"
+  | "user.disabled"
+  | "user.enabled";
 
 /** Small, non-secret details only. */
 export type AuditMetadata = Record<string, string | number | boolean | null>;

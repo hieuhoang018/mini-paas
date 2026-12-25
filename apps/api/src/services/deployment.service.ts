@@ -11,6 +11,7 @@ import type { CreateDeploymentBody } from "../schemas/deployment.schemas.js";
 import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
 import type { CurrentUser } from "../types/user.types.js";
+import { assertOwner } from "../utils/access.js";
 import { isPinnedTo } from "../utils/pinned-image.js";
 
 export interface DeploymentService {
@@ -53,14 +54,16 @@ export function createDeploymentService({
   deployments,
 }: DeploymentServiceDeps): DeploymentService {
   async function requireApplication(user: CurrentUser, applicationId: string) {
-    const app = await applications.findByIdForOwner(applicationId, user.id);
+    const app = await applications.findVisible(applicationId, user);
     if (!app) throw new NotFoundError("Application");
     return app;
   }
 
   return {
+    /** Owner only: admins can view and delete others' apps but not deploy them. */
     async queue(user, applicationId, overrides) {
       const app = await requireApplication(user, applicationId);
+      assertOwner(user, app.ownerId);
       let commitSha: string | null = null;
       // A GitHub app deploys what its builds produced: only an earlier build's pinned image
       // (retry, rollback) may be deployed by hand, never the tagless repository.
@@ -87,7 +90,7 @@ export function createDeploymentService({
     },
 
     async get(user, deploymentId) {
-      const deployment = await deployments.findByIdForOwner(deploymentId, user.id);
+      const deployment = await deployments.findVisible(deploymentId, user);
       if (!deployment) throw new NotFoundError("Deployment");
       return deployment;
     },

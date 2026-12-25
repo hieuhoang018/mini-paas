@@ -1,7 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { toProjectDto } from "../mappers/project.mapper.js";
 import { deleteQuerySchema } from "../schemas/delete.schemas.js";
-import { createProjectBodySchema, projectParamsSchema } from "../schemas/project.schemas.js";
+import {
+  createProjectBodySchema,
+  listProjectsQuerySchema,
+  projectParamsSchema,
+} from "../schemas/project.schemas.js";
 import type { ProjectService } from "../services/project.service.js";
 import { parseWith } from "../utils/parse-with.js";
 
@@ -16,7 +20,8 @@ export const projectRoutes: FastifyPluginAsync<{ projects: ProjectService }> = a
   });
 
   app.get("/projects", async (request) => {
-    const list = await projects.list(request.currentUser);
+    const { all } = parseWith(listProjectsQuerySchema, request.query);
+    const list = await projects.list(request.currentUser, { all: all === "true" });
     return { items: list.map(toProjectDto) };
   });
 

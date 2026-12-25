@@ -4,6 +4,10 @@ import type { FastifyInstance, InjectOptions } from "fastify";
 import { afterAll, beforeEach } from "vitest";
 import { buildApp } from "../../src/app.js";
 import { createServices } from "../../src/dependencies.js";
+import type { GithubOAuthClient } from "@minipaas/github";
+import type { UserRole } from "@minipaas/db";
+import { devOriginPolicy } from "../../src/utils/origin-policy.js";
+import { createRateLimiter } from "../../src/utils/rate-limiter.js";
 import type { ClusterReader } from "../../src/types/cluster.types.js";
 import type { GithubIntegration } from "../../src/types/github.types.js";
 import type { CurrentUser } from "../../src/types/user.types.js";
@@ -15,7 +19,11 @@ const TEST_USER_HEADER = "x-test-user-id";
  * header, which lets tests check cross-user access.
  */
 export function useIntegrationApp(
-  options: { cluster?: ClusterReader; github?: GithubIntegration } = {},
+  options: {
+    cluster?: ClusterReader;
+    github?: GithubIntegration;
+    githubUsers?: Pick<GithubOAuthClient, "findUserByLogin">;
+  } = {},
 ) {
   const prisma: PrismaClient = createPrismaClient({ connectionString: testDatabaseUrl() });
   const app: FastifyInstance = buildApp({
@@ -25,11 +33,23 @@ export function useIntegrationApp(
         { appDomain: "localhost", appPublicPort: 8080, registryUrl: "https://ghcr.io" },
         options.cluster,
         options.github ?? null,
+        options.githubUsers ?? null,
       ),
       resolveUser: async (request) => {
         const id = request.headers[TEST_USER_HEADER];
         if (typeof id !== "string") return null;
         return prisma.user.findUnique({ where: { id } });
+      },
+      // Header auth stands in for sessions; sign-in itself is covered by auth.int.test.ts.
+      auth: {
+        isAllowedOrigin: devOriginPolicy,
+        routes: {
+          github: null,
+          sessions: null,
+          dashboardOrigin: "http://localhost:3000",
+          secureCookies: false,
+          signInLimiter: createRateLimiter(1000, 60_000),
+        },
       },
     },
   });
@@ -40,9 +60,8 @@ export function useIntegrationApp(
     await prisma.$disconnect();
   });
 
-  /** Admin, like every dev-auth user today; roles are enforced from M4a step 2. */
-  async function createUser(email: string): Promise<CurrentUser> {
-    return prisma.user.create({ data: { email, role: "ADMIN" } });
+  async function createUser(email: string, role: UserRole = "DEVELOPER"): Promise<CurrentUser> {
+    return prisma.user.create({ data: { email, role } });
   }
 
   /** `app.inject` as the given user. */

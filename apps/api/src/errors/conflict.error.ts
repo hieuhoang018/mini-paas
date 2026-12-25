@@ -8,7 +8,10 @@ export type ConflictCode =
   | "PROJECT_DELETING"
   | "PROJECT_NOT_EMPTY"
   | "INSTALLATION_LINKED_ELSEWHERE"
-  | "INSTALLATION_SUSPENDED";
+  | "INSTALLATION_SUSPENDED"
+  | "LAST_ADMIN"
+  | "ALREADY_A_USER"
+  | "INVITE_EXISTS";
 
 export class ConflictError extends AppError {
   constructor(code: ConflictCode, message: string) {

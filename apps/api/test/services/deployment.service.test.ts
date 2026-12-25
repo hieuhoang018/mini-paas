@@ -8,7 +8,7 @@ import {
   fakeApplicationRepository,
   fakeDeploymentRepository,
 } from "../helpers/fake-repositories.js";
-import { ALICE, BOB, makeApplication } from "../helpers/fixtures.js";
+import { ADMIN, ALICE, BOB, makeApplication } from "../helpers/fixtures.js";
 
 describe("resolveWorkloadConfig", () => {
   const app = makeApplication({ healthCheckPath: "/healthz" });
@@ -64,6 +64,13 @@ describe("DeploymentService", () => {
   it("refuses to deploy someone else's app", async () => {
     const { service, app, queued } = setup();
     await expect(service.queue(BOB, app.id, {})).rejects.toThrow(NotFoundError);
+    expect(queued).toHaveLength(0);
+  });
+
+  it("lets admins see but not deploy someone else's app", async () => {
+    const { service, app, queued } = setup();
+    expect((await service.list(ADMIN, app.id, { limit: 20 })).items).toEqual([]);
+    await expect(service.queue(ADMIN, app.id, {})).rejects.toMatchObject({ code: "NOT_OWNER" });
     expect(queued).toHaveLength(0);
   });
 

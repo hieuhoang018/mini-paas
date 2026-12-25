@@ -12,7 +12,11 @@ describe("loadConfig", () => {
       databaseUrl: DATABASE_URL,
       appDomain: "localhost",
       appPublicPort: 8080,
-      devAdminEmail: "admin@localhost",
+      auth: {
+        mode: "dev",
+        devAdminEmail: "admin@localhost",
+        dashboardOrigin: "http://localhost:3000",
+      },
       kubeContext: "k3d-minipaas",
       github: null,
       registryUrl: "https://ghcr.io",
@@ -41,6 +45,20 @@ describe("loadConfig", () => {
 
   it("refuses to run dev auth in production", () => {
     expect(() => loadConfig({ DATABASE_URL, NODE_ENV: "production" })).toThrow(/production/);
+  });
+
+  it("lets AUTH_MODE=github bind any host", () => {
+    expect(
+      loadConfig({
+        DATABASE_URL,
+        API_HOST: "0.0.0.0",
+        AUTH_MODE: "github",
+        GITHUB_APP_CLIENT_ID: "Iv23abc",
+        GITHUB_APP_CLIENT_SECRET: "s3cret",
+        DASHBOARD_ORIGIN: "https://paas.example.com",
+        BOOTSTRAP_ADMIN_GITHUB_LOGIN: "Octo",
+      }),
+    ).toMatchObject({ host: "0.0.0.0", auth: { mode: "github", bootstrapAdminLogin: "octo" } });
   });
 
   it("names the variable in port errors", () => {

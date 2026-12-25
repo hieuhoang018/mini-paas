@@ -13,6 +13,7 @@ const project = (over: Partial<ProjectDto>): ProjectDto => ({
   id: "p1",
   name: "Demo Shop",
   slug: "demo-shop",
+  ownerId: "u1",
   namespace: "mp-01a21d882f0b",
   status: "ACTIVE",
   createdAt: "2026-11-28T09:00:00.000Z",

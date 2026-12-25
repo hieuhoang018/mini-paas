@@ -10,11 +10,13 @@ import { NotFoundError } from "../errors/not-found.error.js";
 import type {
   ApplicationRepository,
   ApplicationWithLatest,
+  VisibleApplication,
 } from "../repositories/application.repository.js";
 import type { DeletionRepository } from "../repositories/deletion.repository.js";
 import type { ProjectRepository } from "../repositories/project.repository.js";
 import type { CreateApplicationBody } from "../schemas/application.schemas.js";
 import type { CurrentUser } from "../types/user.types.js";
+import { assertOwner } from "../utils/access.js";
 import type { GithubService } from "./github.service.js";
 import { appHostname, publicAppUrl } from "../utils/app-url.js";
 import { resolveAppSlug } from "./slug.service.js";
@@ -22,7 +24,7 @@ import { resolveAppSlug } from "./slug.service.js";
 export interface ApplicationService {
   create(user: CurrentUser, projectId: string, input: CreateApplicationBody): Promise<Application>;
   list(user: CurrentUser, projectId: string): Promise<ApplicationWithLatest[]>;
-  get(user: CurrentUser, applicationId: string): Promise<ApplicationWithLatest>;
+  get(user: CurrentUser, applicationId: string): Promise<VisibleApplication>;
   /** Queues removal of the app's cluster objects and record. `confirm` must be its slug. */
   delete(user: CurrentUser, applicationId: string, confirm: string): Promise<void>;
   publicUrl(app: Pick<Application, "hostname">): string;
@@ -42,9 +44,15 @@ export function createApplicationService(deps: ApplicationServiceDeps): Applicat
   const { projects, applications } = deps;
 
   async function requireProject(user: CurrentUser, projectId: string) {
-    const project = await projects.findByIdForOwner(projectId, user.id);
+    const project = await projects.findVisible(projectId, user);
     if (!project) throw new NotFoundError("Project");
     return project;
+  }
+
+  async function requireApplication(user: CurrentUser, applicationId: string) {
+    const app = await applications.findVisible(applicationId, user);
+    if (!app) throw new NotFoundError("Application");
+    return app;
   }
 
   /** Image apps use their image; GitHub apps use the repository builds push to (no tag). */
@@ -62,7 +70,8 @@ export function createApplicationService(deps: ApplicationServiceDeps): Applicat
 
   return {
     async create(user, projectId, input) {
-      await requireProject(user, projectId);
+      const project = await requireProject(user, projectId);
+      assertOwner(user, project.ownerId);
       const slug = resolveAppSlug(input.slug, input.name);
       const { image, source } = await resolveImageSource(user, input);
       return applications.create(
@@ -88,15 +97,11 @@ export function createApplicationService(deps: ApplicationServiceDeps): Applicat
       return applications.listByProject(projectId);
     },
 
-    async get(user, applicationId) {
-      const app = await applications.findByIdForOwner(applicationId, user.id);
-      if (!app) throw new NotFoundError("Application");
-      return app;
-    },
+    get: requireApplication,
 
+    /** Admins may delete apps in anyone's project. */
     async delete(user, applicationId, confirm) {
-      const app = await applications.findByIdForOwner(applicationId, user.id);
-      if (!app) throw new NotFoundError("Application");
+      const app = await requireApplication(user, applicationId);
       if (confirm !== app.slug) throw new ConfirmationError(app.slug);
       await deps.deletions.requestApplicationDeletion(app.id, user.id);
     },

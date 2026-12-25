@@ -4,6 +4,7 @@ export interface RecordedCall {
   url: string;
   method: string;
   headers: Record<string, string>;
+  body?: string;
 }
 
 type Handler = (call: RecordedCall) => Response | Promise<Response>;
@@ -19,6 +20,7 @@ export function fakeFetch(routes: [string, Handler][]) {
       url: input,
       method: init?.method ?? "GET",
       headers: Object.fromEntries(new Headers(init?.headers).entries()),
+      ...(typeof init?.body === "string" ? { body: init.body } : {}),
     };
     calls.push(call);
     const route = routes.find(([key]) => {

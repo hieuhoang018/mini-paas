@@ -3,6 +3,7 @@ import {
   ghcrRepository,
   imageAtDigest,
   isBranchName,
+  isGithubLogin,
   isCommitSha,
   isDigest,
   isRepositoryFullName,
@@ -74,5 +75,14 @@ describe("names", () => {
     expect(imageAtDigest("ghcr.io", "octo/hello", "sha256:abc")).toBe(
       "ghcr.io/octo/hello@sha256:abc",
     );
+  });
+});
+
+describe("isGithubLogin", () => {
+  it.each(["octocat", "a", "A-b-9", "old-", "a--b", "x".repeat(39)])("accepts %s", (login) => {
+    expect(isGithubLogin(login)).toBe(true);
+  });
+  it.each(["", "-a", "a_b", "a.b", "x".repeat(40), "a/b", "a b"])("rejects %j", (login) => {
+    expect(isGithubLogin(login)).toBe(false);
   });
 });

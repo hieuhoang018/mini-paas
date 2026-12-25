@@ -6,7 +6,7 @@ import {
   fakeDeletionRepository,
   fakeProjectRepository,
 } from "../helpers/fake-repositories.js";
-import { ALICE, BOB, makeApplication, makeProject } from "../helpers/fixtures.js";
+import { ADMIN, ALICE, BOB, makeApplication, makeProject } from "../helpers/fixtures.js";
 
 function setup() {
   const project = makeProject({ ownerId: ALICE.id });
@@ -25,6 +25,17 @@ function setup() {
 }
 
 describe("ApplicationService", () => {
+  it("lets admins view and delete, but not add apps to, someone else's project", async () => {
+    const { service, project, app, created, deletions } = setup();
+    expect((await service.get(ADMIN, app.id)).ownerId).toBe(ALICE.id);
+    await expect(
+      service.create(ADMIN, project.id, { name: "X", image: "nginx", containerPort: 80 }),
+    ).rejects.toMatchObject({ code: "NOT_OWNER", statusCode: 403 });
+    expect(created).toHaveLength(0);
+    await service.delete(ADMIN, app.id, app.slug);
+    expect(deletions).toHaveLength(1);
+  });
+
   it("creates an app with a generated hostname and default resources", async () => {
     const { service, project, created } = setup();
     await service.create(ALICE, project.id, {

@@ -7,8 +7,8 @@ export interface ApiConfig {
   appDomain: string;
   /** Port the ingress is reachable on, used to build app URLs (omitted when 80). */
   appPublicPort: number;
-  /** Email of the local-only admin user used until real login exists. */
-  devAdminEmail: string;
+  /** How requests are authenticated (AUTH_MODE). */
+  auth: AuthConfig;
   /** kubectl context for read-only cluster access (logs). */
   kubeContext: string;
   /** The GitHub App, or null when GitHub isn't set up (GitHub endpoints answer 503). */
@@ -28,3 +28,31 @@ export interface GithubAppConfig {
   /** GitHub REST API origin (GITHUB_API_URL, default https://api.github.com; tests use a fake). */
   apiUrl: string;
 }
+
+/** AUTH_MODE=dev: every request is the local admin (loopback only, never production). */
+export interface DevAuthConfig {
+  mode: "dev";
+  /** Email of the local-only admin user. */
+  devAdminEmail: string;
+  /** Browsers on other loopback origins are allowed too; only foreign sites are refused. */
+  dashboardOrigin: string;
+}
+
+/** AUTH_MODE=github: sign-in with the GitHub App's user authorization (ADR 0002). */
+export interface GithubAuthConfig {
+  mode: "github";
+  /** The only browser-facing origin: callback URL base, redirects, and the Origin check. */
+  dashboardOrigin: string;
+  /** Cookies get `Secure` unless the dashboard is plain http on loopback. */
+  secureCookies: boolean;
+  clientId: string;
+  /** Never logged. */
+  clientSecret: string;
+  /** Lowercase. Becomes the first admin, only while no active admin exists. */
+  bootstrapAdminLogin: string;
+  /** GITHUB_WEB_URL (default https://github.com; tests use a fake). */
+  webUrl: string;
+  apiUrl: string;
+}
+
+export type AuthConfig = DevAuthConfig | GithubAuthConfig;

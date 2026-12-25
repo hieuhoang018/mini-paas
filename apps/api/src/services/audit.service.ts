@@ -24,7 +24,7 @@ export interface AuditServiceDeps {
   applications: ApplicationRepository;
 }
 
-/** Events are readable while their project/app exists and belongs to the user. */
+/** Events are readable while their project/app exists and the user may see it. */
 export function createAuditService({
   audit,
   projects,
@@ -32,13 +32,12 @@ export function createAuditService({
 }: AuditServiceDeps): AuditService {
   return {
     async listProjectEvents(user, projectId, page) {
-      if (!(await projects.findByIdForOwner(projectId, user.id)))
-        throw new NotFoundError("Project");
+      if (!(await projects.findVisible(projectId, user))) throw new NotFoundError("Project");
       return audit.listByProject(projectId, page);
     },
 
     async listApplicationEvents(user, applicationId, page) {
-      if (!(await applications.findByIdForOwner(applicationId, user.id))) {
+      if (!(await applications.findVisible(applicationId, user))) {
         throw new NotFoundError("Application");
       }
       return audit.listByApplication(applicationId, page);

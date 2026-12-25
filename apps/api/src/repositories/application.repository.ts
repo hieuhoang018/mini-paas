@@ -7,17 +7,20 @@ import {
 import { ConflictError } from "../errors/conflict.error.js";
 import type { DeploymentWithBuild } from "./deployment.repository.js";
 import type { NewApplication } from "../types/application.types.js";
+import { projectScope, type Viewer } from "../utils/access.js";
 
 export type ApplicationWithLatest = Application & {
   latestDeployment: DeploymentWithBuild | null;
 };
+/** An app as seen by a viewer, with its project's owner (for owner-only changes). */
+export type VisibleApplication = ApplicationWithLatest & { ownerId: string };
 
 export interface ApplicationRepository {
   /** `actorId`: the user creating it, for the audit trail. */
   create(data: NewApplication, actorId: string): Promise<Application>;
   listByProject(projectId: string): Promise<ApplicationWithLatest[]>;
-  /** Null when the app doesn't exist or its project belongs to someone else. */
-  findByIdForOwner(id: string, ownerId: string): Promise<ApplicationWithLatest | null>;
+  /** Null when the app doesn't exist or the viewer may not see its project (admins see all). */
+  findVisible(id: string, viewer: Viewer): Promise<VisibleApplication | null>;
 }
 
 const withLatestDeployment = {
@@ -91,12 +94,14 @@ export function createApplicationRepository(prisma: PrismaClient): ApplicationRe
       return apps.map(flatten);
     },
 
-    async findByIdForOwner(id, ownerId) {
+    async findVisible(id, viewer) {
       const app = await prisma.application.findFirst({
-        where: { id, project: { ownerId } },
-        include: withLatestDeployment,
+        where: { id, project: projectScope(viewer) },
+        include: { ...withLatestDeployment, project: { select: { ownerId: true } } },
       });
-      return app ? flatten(app) : null;
+      if (!app) return null;
+      const { project, ...rest } = app;
+      return { ...flatten(rest), ownerId: project.ownerId };
     },
   };
 }

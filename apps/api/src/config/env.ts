@@ -1,6 +1,6 @@
 import type { ApiConfig } from "../types/config.types.js";
+import { loadAuthConfig } from "./auth-env.js";
 import { loadGithubConfig, loadRegistryUrl } from "./github-env.js";
-import { isLoopbackHost } from "../utils/is-loopback-host.js";
 import { parsePort } from "../utils/parse-port.js";
 
 const DEFAULT_PORT = 3001;
@@ -12,19 +12,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     throw new Error("DATABASE_URL is required (copy .env.example to .env)");
   }
 
-  // Listen on loopback by default; exposing the API is an explicit decision.
+  // Listen on loopback by default; exposing the API is an explicit decision, and dev auth
+  // refuses it (see auth-env.ts).
   const host = env.API_HOST ?? "127.0.0.1";
-
-  // There is no real login yet: every request acts as a local admin. That is only
-  // acceptable while the API is unreachable from other machines.
-  if (!isLoopbackHost(host)) {
-    throw new Error(
-      `API_HOST=${host} would expose the API, but only local dev auth exists. Use 127.0.0.1.`,
-    );
-  }
-  if (env.NODE_ENV === "production") {
-    throw new Error("Local dev auth must not run with NODE_ENV=production");
-  }
 
   return {
     host,
@@ -33,7 +23,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     databaseUrl,
     appDomain: env.APP_DOMAIN ?? "localhost",
     appPublicPort: parsePort(env.APP_PUBLIC_PORT, DEFAULT_APP_PUBLIC_PORT, "APP_PUBLIC_PORT"),
-    devAdminEmail: env.DEV_ADMIN_EMAIL ?? "admin@localhost",
+    auth: loadAuthConfig(env, host),
     kubeContext: env.KUBE_CONTEXT || "k3d-minipaas",
     github: loadGithubConfig(env),
     registryUrl: loadRegistryUrl(env),

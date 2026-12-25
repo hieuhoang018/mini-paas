@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseGithubApiUrl } from "../../src/utils/github-api-url.js";
+import { parseGithubApiUrl, parseGithubWebUrl } from "../../src/utils/github-api-url.js";
 
 describe("parseGithubApiUrl", () => {
   it("defaults to api.github.com and returns the origin", () => {
@@ -23,5 +23,13 @@ describe("parseGithubApiUrl", () => {
     "https://user:pass@api.github.com",
   ])("rejects %j", (value) => {
     expect(() => parseGithubApiUrl(value)).toThrow(/GITHUB_API_URL/);
+  });
+});
+
+describe("parseGithubWebUrl", () => {
+  it("defaults to github.com and follows the same rules", () => {
+    expect(parseGithubWebUrl(undefined)).toBe("https://github.com");
+    expect(parseGithubWebUrl("http://127.0.0.1:4010/")).toBe("http://127.0.0.1:4010");
+    expect(() => parseGithubWebUrl("http://github.example")).toThrow(/GITHUB_WEB_URL/);
   });
 });

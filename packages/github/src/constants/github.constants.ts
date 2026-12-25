@@ -1,5 +1,7 @@
 /** GitHub REST API defaults. */
 export const GITHUB_API_URL = "https://api.github.com";
+/** Where users authorize the App (OAuth web flow) and codes are exchanged for tokens. */
+export const GITHUB_WEB_URL = "https://github.com";
 export const GITHUB_API_VERSION = "2022-11-28";
 /** Generic client name: no user or project details in outgoing headers. */
 export const USER_AGENT = "minipaas";

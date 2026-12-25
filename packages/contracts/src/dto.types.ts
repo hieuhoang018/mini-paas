@@ -21,10 +21,31 @@ export interface UserDto {
   role: UserRole;
 }
 
+/** A user as admins see them (`GET /users`). */
+export interface UserSummaryDto extends UserDto {
+  /** GitHub username they sign in with; null for the dev admin. */
+  githubLogin: string | null;
+  disabled: boolean;
+  createdAt: string;
+  lastSignInAt: string | null;
+}
+
+/** A pending invitation (`GET /invites`). The invited person signs in with this GitHub account. */
+export interface InviteDto {
+  id: string;
+  githubLogin: string;
+  role: UserRole;
+  invitedBy: { id: string; name: string };
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface ProjectDto {
   id: string;
   name: string;
   slug: string;
+  /** Compare with `/me` to tell an admin's view of someone else's project. */
+  ownerId: string;
   namespace: string;
   status: ProjectStatus;
   createdAt: string;

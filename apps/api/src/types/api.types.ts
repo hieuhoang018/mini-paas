@@ -1,4 +1,5 @@
 import type { ResolveUser } from "../plugins/current-user.plugin.js";
+import type { AuthRoutesOptions } from "../routes/auth.routes.js";
 import type { ApplicationService } from "../services/application.service.js";
 import type { AuditService } from "../services/audit.service.js";
 import type { BuildService } from "../services/build.service.js";
@@ -9,6 +10,8 @@ import type { GithubService } from "../services/github.service.js";
 import type { LogService } from "../services/log.service.js";
 import type { ProjectService } from "../services/project.service.js";
 import type { RuntimeService } from "../services/runtime.service.js";
+import type { UserAdminService } from "../services/user-admin.service.js";
+import type { OriginPolicy } from "../utils/origin-policy.js";
 
 export interface ApiServices {
   projects: ProjectService;
@@ -21,9 +24,18 @@ export interface ApiServices {
   cluster: ClusterService;
   github: GithubService;
   webhooks: GithubWebhookService;
+  users: UserAdminService;
+}
+
+/** How /api/v1 authenticates: built by `createAuth` from AUTH_MODE. */
+export interface ApiAuth {
+  /** Same-origin rule for state-changing requests (CSRF). */
+  isAllowedOrigin: OriginPolicy;
+  routes: AuthRoutesOptions;
 }
 
 export interface ApiV1Options {
   services: ApiServices;
   resolveUser: ResolveUser;
+  auth: ApiAuth;
 }

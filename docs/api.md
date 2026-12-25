@@ -2,8 +2,10 @@
 
 Base URL: `http://127.0.0.1:3001`. All resource routes are under `/api/v1` and return JSON.
 
-> **Auth:** there is no login yet. Every request acts as a local admin user, and the API
-> only listens on `127.0.0.1`. Real authentication comes before any remote deployment.
+> **Auth:** with the default `AUTH_MODE=dev`, every request acts as a local admin and the
+> API only listens on `127.0.0.1`; the curl examples below assume this. With
+> `AUTH_MODE=github`, requests need a session cookie and state changes need the dashboard's
+> `Origin`. See [auth.md](auth.md).
 
 ## Running locally
 
@@ -15,12 +17,18 @@ curl http://127.0.0.1:3001/api/v1/me
 ```
 
 Settings come from the root `.env` (see `.env.example`): `API_HOST`, `API_PORT`,
-`APP_DOMAIN`, `APP_PUBLIC_PORT`, `DEV_ADMIN_EMAIL`, and `KUBE_CONTEXT` (read-only cluster
-access for logs and runtime status; without it the API still starts and those return 503).
+`APP_DOMAIN`, `APP_PUBLIC_PORT`, `AUTH_MODE` and its settings ([auth.md](auth.md)),
+`DEV_ADMIN_EMAIL`, and `KUBE_CONTEXT` (read-only cluster access for logs and runtime status;
+without it the API still starts and those return 503).
 
 `GET /api/v1/me` returns the caller: `{ "id", "name", "email", "role" }`. `name` is what the
-dashboard shows (display name, else email); `email` can be `null`; `role` is `ADMIN` or
-`DEVELOPER`. Every request is still the local admin until sign-in lands (M4a).
+dashboard shows (display name, else GitHub username or email); `email` can be `null`; `role`
+is `ADMIN` or `DEVELOPER`.
+
+**Who sees what:** developers see only their own projects; anyone else's answer `404`, as if
+they didn't exist. Admins see and may delete every project and app, but adding apps to or
+deploying someone else's project answers `403 NOT_OWNER`. `ProjectDto.ownerId` tells the two
+apart.
 
 ## Errors
 
@@ -46,15 +54,20 @@ Every error has the same shape:
 | 400    | `UNSUPPORTED_REPOSITORY_NAME`, `GITHUB_APP_IMAGE`               | GitHub source or deploy not allowed              |
 | 400    | `INVALID_WEBHOOK`                                               | Signed webhook with bad headers or body          |
 | 401    | `INVALID_SIGNATURE`                                             | Webhook signature missing or wrong               |
-| 401    | `UNAUTHORIZED`                                                  | No user (not reachable with dev auth)            |
+| 400    | `GITHUB_USER_NOT_FOUND`                                         | Invite for a username GitHub doesn't know        |
+| 401    | `UNAUTHORIZED`                                                  | Not signed in (no or expired session)            |
+| 403    | `ORIGIN_REJECTED`                                               | State change without the dashboard's `Origin`    |
+| 403    | `ADMIN_ONLY`, `NOT_OWNER`, `CANNOT_CHANGE_SELF`                 | Signed in, but not allowed                       |
 | 404    | `NOT_FOUND`                                                     | Missing, or owned by another user                |
 | 409    | `SLUG_TAKEN`, `HOSTNAME_TAKEN`, `DEPLOYMENT_IN_PROGRESS`        | Conflicts                                        |
 | 409    | `APPLICATION_DELETING`, `PROJECT_DELETING`, `PROJECT_NOT_EMPTY` | Conflicts with a deletion                        |
 | 409    | `INSTALLATION_LINKED_ELSEWHERE`, `INSTALLATION_SUSPENDED`       | GitHub installation can't be used                |
+| 409    | `LAST_ADMIN`, `ALREADY_A_USER`, `INVITE_EXISTS`                 | User or invite conflicts                         |
 | 500    | `INTERNAL_ERROR`                                                | Unexpected; details are logged, never returned   |
 | 502    | `GITHUB_UNAVAILABLE`                                            | GitHub failed; `details.githubCode` says how     |
 | 503    | `CLUSTER_UNAVAILABLE`                                           | Logs or runtime requested, cluster unreachable   |
 | 503    | `GITHUB_NOT_CONFIGURED`                                         | GitHub endpoint used, no GitHub App configured   |
+| 503    | `SIGN_IN_NOT_CONFIGURED`                                        | Invite created while `AUTH_MODE=dev`             |
 
 ## Health
 
@@ -65,32 +78,40 @@ Every error has the same shape:
 
 ## Resources
 
-| Method | Path                                                 | Success |
-| ------ | ---------------------------------------------------- | ------- |
-| GET    | `/api/v1/me`                                         | 200     |
-| GET    | `/api/v1/cluster`                                    | 200     |
-| POST   | `/api/v1/projects`                                   | 201     |
-| GET    | `/api/v1/projects`                                   | 200     |
-| GET    | `/api/v1/projects/:projectId`                        | 200     |
-| DELETE | `/api/v1/projects/:projectId?confirm=<slug>`         | 202     |
-| POST   | `/api/v1/projects/:projectId/applications`           | 201     |
-| GET    | `/api/v1/projects/:projectId/applications`           | 200     |
-| GET    | `/api/v1/applications/:applicationId`                | 200     |
-| DELETE | `/api/v1/applications/:applicationId?confirm=<slug>` | 202     |
-| POST   | `/api/v1/applications/:applicationId/deployments`    | 202     |
-| GET    | `/api/v1/applications/:applicationId/deployments`    | 200     |
-| GET    | `/api/v1/deployments/:deploymentId`                  | 200     |
-| GET    | `/api/v1/applications/:applicationId/builds`         | 200     |
-| GET    | `/api/v1/applications/:applicationId/logs`           | 200     |
-| GET    | `/api/v1/applications/:applicationId/runtime`        | 200     |
-| GET    | `/api/v1/applications/:applicationId/events`         | 200     |
-| GET    | `/api/v1/projects/:projectId/events`                 | 200     |
-| GET    | `/api/v1/github/status`                              | 200     |
-| GET    | `/api/v1/github/install-url`                         | 200     |
-| POST   | `/api/v1/github/installations`                       | 201/200 |
-| GET    | `/api/v1/github/installations`                       | 200     |
-| GET    | `/api/v1/github/installations/:id/repositories`      | 200     |
-| POST   | `/api/v1/github/webhooks` (GitHub only, signed)      | 202/200 |
+| Method | Path                                                  | Success |
+| ------ | ----------------------------------------------------- | ------- |
+| GET    | `/api/v1/auth/github/start` (browser, github mode)    | 302     |
+| GET    | `/api/v1/auth/github/callback` (browser, from GitHub) | 302     |
+| POST   | `/api/v1/auth/sign-out`                               | 204     |
+| GET    | `/api/v1/me`                                          | 200     |
+| GET    | `/api/v1/cluster`                                     | 200     |
+| POST   | `/api/v1/projects`                                    | 201     |
+| GET    | `/api/v1/projects` (`?all=true`: everyone's, admins)  | 200     |
+| GET    | `/api/v1/projects/:projectId`                         | 200     |
+| DELETE | `/api/v1/projects/:projectId?confirm=<slug>`          | 202     |
+| POST   | `/api/v1/projects/:projectId/applications`            | 201     |
+| GET    | `/api/v1/projects/:projectId/applications`            | 200     |
+| GET    | `/api/v1/applications/:applicationId`                 | 200     |
+| DELETE | `/api/v1/applications/:applicationId?confirm=<slug>`  | 202     |
+| POST   | `/api/v1/applications/:applicationId/deployments`     | 202     |
+| GET    | `/api/v1/applications/:applicationId/deployments`     | 200     |
+| GET    | `/api/v1/deployments/:deploymentId`                   | 200     |
+| GET    | `/api/v1/applications/:applicationId/builds`          | 200     |
+| GET    | `/api/v1/applications/:applicationId/logs`            | 200     |
+| GET    | `/api/v1/applications/:applicationId/runtime`         | 200     |
+| GET    | `/api/v1/applications/:applicationId/events`          | 200     |
+| GET    | `/api/v1/projects/:projectId/events`                  | 200     |
+| GET    | `/api/v1/github/status`                               | 200     |
+| GET    | `/api/v1/github/install-url`                          | 200     |
+| POST   | `/api/v1/github/installations`                        | 201/200 |
+| GET    | `/api/v1/github/installations`                        | 200     |
+| GET    | `/api/v1/github/installations/:id/repositories`       | 200     |
+| POST   | `/api/v1/github/webhooks` (GitHub only, signed)       | 202/200 |
+| GET    | `/api/v1/users` (admin)                               | 200     |
+| PATCH  | `/api/v1/users/:userId` (admin)                       | 200     |
+| GET    | `/api/v1/invites` (admin)                             | 200     |
+| POST   | `/api/v1/invites` (admin)                             | 201     |
+| DELETE | `/api/v1/invites/:inviteId` (admin)                   | 204     |
 
 Lists return `{ "items": [...] }`. Deployment history and builds are paginated, newest first:
 `?limit=1..100` (default 20) and `?cursor=<nextCursor from the previous page>`.
@@ -360,3 +381,41 @@ authentication. It needs `content-type: application/json` (otherwise `415`), plu
 Outcomes include `pong`, `build_recorded`, `build_unchanged`, `no_matching_app`,
 `ignored_trigger`, `ignored_fork`, `installation_removed`, `repository_renamed`,
 `ignored_event`. See [GitHub integration](github.md#builds) for how builds are recorded.
+
+## Sign-in
+
+The browser reaches these through the dashboard's `/api` proxy (see [auth.md](auth.md)).
+
+- `GET /auth/github/start` sets a short-lived signed cookie (`state` and PKCE verifier) and
+  redirects to GitHub. Only in `AUTH_MODE=github`; otherwise `404`.
+- `GET /auth/github/callback` checks `state`, signs the user in, sets `mp_session`, and
+  redirects to the dashboard. On failure it redirects to `<dashboard>/sign-in?error=<reason>`:
+  `not_invited`, `disabled`, `expired` (sign-in took over 10 minutes or didn't start in this
+  browser), `cancelled`, `github` (GitHub failed), or `rate_limited`.
+- `POST /auth/sign-out` ends the session and clears the cookie. It always answers `204`.
+
+## Users and invites
+
+Admins only; everyone else gets `403 ADMIN_ONLY`.
+
+```bash
+curl localhost:3001/api/v1/users
+# {"items": [{"id": "...", "name": "Octo Cat", "email": null, "role": "ADMIN",
+#   "githubLogin": "octocat", "disabled": false, "createdAt": "...", "lastSignInAt": "..."}]}
+
+curl -X PATCH localhost:3001/api/v1/users/<id> -H 'content-type: application/json' \
+  -d '{"role": "ADMIN"}'          # and/or {"disabled": true}
+
+curl -X POST localhost:3001/api/v1/invites -H 'content-type: application/json' \
+  -d '{"githubLogin": "octocat", "role": "DEVELOPER"}'
+# 201 {"id", "githubLogin", "role", "invitedBy": {"id", "name"}, "createdAt", "expiresAt"}
+```
+
+- `PATCH /users/:id` takes `role` and/or `disabled`. Disabling signs the user out everywhere.
+  You can't change yourself (`403 CANNOT_CHANGE_SELF`), and the last active admin can't be
+  demoted or disabled (`409 LAST_ADMIN`).
+- `POST /invites` looks the username up on GitHub (`400 GITHUB_USER_NOT_FOUND` if unknown)
+  and stores GitHub's user id. `role` defaults to `DEVELOPER`. `409 ALREADY_A_USER` if that
+  account already signs in, `409 INVITE_EXISTS` if it has a pending invite. Needs
+  `AUTH_MODE=github` (`503 SIGN_IN_NOT_CONFIGURED`).
+- `GET /invites` lists pending invites, newest first; `DELETE /invites/:id` revokes one.

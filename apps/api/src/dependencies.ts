@@ -1,4 +1,20 @@
 import type { PrismaClient } from "@minipaas/db";
+import type { GithubOAuthClient } from "@minipaas/github";
+import { SESSION_COOKIE, SIGN_IN_RATE_LIMIT, SIGN_IN_RATE_WINDOW_MS } from "./constants/auth.js";
+import type { ResolveUser } from "./plugins/current-user.plugin.js";
+import { createAccountRepository } from "./repositories/account.repository.js";
+import { createInviteRepository } from "./repositories/invite.repository.js";
+import { createSessionRepository } from "./repositories/session.repository.js";
+import { createUserRepository } from "./repositories/user.repository.js";
+import { createAuthService } from "./services/auth.service.js";
+import { createSessionService, type SessionService } from "./services/session.service.js";
+import { createUserAdminService } from "./services/user-admin.service.js";
+import type { ApiAuth } from "./types/api.types.js";
+import type { AuthConfig } from "./types/config.types.js";
+import type { CurrentUser } from "./types/user.types.js";
+import { parseCookies } from "./utils/cookies.js";
+import { devOriginPolicy, exactOriginPolicy } from "./utils/origin-policy.js";
+import { createRateLimiter } from "./utils/rate-limiter.js";
 import { createApplicationRepository } from "./repositories/application.repository.js";
 import { createAuditRepository } from "./repositories/audit.repository.js";
 import { createBuildRepository } from "./repositories/build.repository.js";
@@ -32,6 +48,7 @@ export function createServices(
   config: Pick<ApiConfig, "appDomain" | "appPublicPort" | "registryUrl">,
   cluster?: ClusterReader,
   github: GithubIntegration | null = null,
+  githubUsers: Pick<GithubOAuthClient, "findUserByLogin"> | null = null,
 ): ApiServices {
   const projects = createProjectRepository(prisma);
   const applications = createApplicationRepository(prisma);
@@ -66,5 +83,80 @@ export function createServices(
       integration: github,
       registryHost,
     }),
+    users: createUserAdminService({
+      users: createUserRepository(prisma),
+      invites: createInviteRepository(prisma),
+      githubUsers,
+    }),
+  };
+}
+
+export interface CreateAuthOptions {
+  /** Dev auth: the local admin every request acts as. */
+  devAdmin?: CurrentUser;
+  /** GitHub sign-in: the App's OAuth client. */
+  oauth?: GithubOAuthClient;
+  onRevokeError?: (error: unknown) => void;
+  now?: () => Date;
+}
+
+/**
+ * Builds request authentication from AUTH_MODE (ADR 0002): who the caller is, the Origin
+ * rule, and the sign-in routes. `sessions` is returned so the server can sweep expired rows.
+ */
+export function createAuth(
+  prisma: PrismaClient,
+  config: AuthConfig,
+  options: CreateAuthOptions,
+): { auth: ApiAuth; resolveUser: ResolveUser; sessions: SessionService | null } {
+  const signInLimiter = createRateLimiter(SIGN_IN_RATE_LIMIT, SIGN_IN_RATE_WINDOW_MS);
+
+  if (config.mode === "dev") {
+    const { devAdmin } = options;
+    if (!devAdmin) throw new Error("dev auth needs the local admin");
+    return {
+      auth: {
+        isAllowedOrigin: devOriginPolicy,
+        routes: {
+          github: null,
+          sessions: null,
+          dashboardOrigin: config.dashboardOrigin,
+          secureCookies: false,
+          signInLimiter,
+        },
+      },
+      resolveUser: async () => devAdmin,
+      sessions: null,
+    };
+  }
+
+  if (!options.oauth) throw new Error("GitHub sign-in needs the OAuth client");
+  const sessions = createSessionService({
+    sessions: createSessionRepository(prisma),
+    ...(options.now ? { now: options.now } : {}),
+  });
+  const github = createAuthService({
+    oauth: options.oauth,
+    accounts: createAccountRepository(prisma),
+    sessions,
+    redirectUri: `${config.dashboardOrigin}/api/v1/auth/github/callback`,
+    bootstrapAdminLogin: config.bootstrapAdminLogin,
+    ...(options.onRevokeError ? { onRevokeError: options.onRevokeError } : {}),
+    ...(options.now ? { now: options.now } : {}),
+  });
+  return {
+    auth: {
+      isAllowedOrigin: exactOriginPolicy(config.dashboardOrigin),
+      routes: {
+        github,
+        sessions,
+        dashboardOrigin: config.dashboardOrigin,
+        secureCookies: config.secureCookies,
+        signInLimiter,
+      },
+    },
+    resolveUser: (request) =>
+      sessions.authenticate(parseCookies(request.headers.cookie).get(SESSION_COOKIE)),
+    sessions,
   };
 }

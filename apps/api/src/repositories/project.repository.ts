@@ -6,12 +6,15 @@ import {
 } from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
 import type { NewProject } from "../types/project.types.js";
+import { projectScope, type Viewer } from "../utils/access.js";
 
 export interface ProjectRepository {
   create(data: NewProject): Promise<Project>;
   listByOwner(ownerId: string): Promise<Project[]>;
-  /** Null when the project doesn't exist or belongs to someone else. */
-  findByIdForOwner(id: string, ownerId: string): Promise<Project | null>;
+  /** Every user's projects (admins). */
+  listAll(): Promise<Project[]>;
+  /** Null when the project doesn't exist or the viewer may not see it (admins see all). */
+  findVisible(id: string, viewer: Viewer): Promise<Project | null>;
 }
 
 export function createProjectRepository(prisma: PrismaClient): ProjectRepository {
@@ -42,6 +45,9 @@ export function createProjectRepository(prisma: PrismaClient): ProjectRepository
     listByOwner: (ownerId) =>
       prisma.project.findMany({ where: { ownerId }, orderBy: { createdAt: "asc" } }),
 
-    findByIdForOwner: (id, ownerId) => prisma.project.findFirst({ where: { id, ownerId } }),
+    listAll: () => prisma.project.findMany({ orderBy: { createdAt: "asc" } }),
+
+    findVisible: (id, viewer) =>
+      prisma.project.findFirst({ where: { id, ...projectScope(viewer) } }),
   };
 }

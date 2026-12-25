@@ -6,12 +6,19 @@ export const ALICE: CurrentUser = {
   id: "0190a000-0000-7000-8000-00000000a11c",
   email: "alice@example.test",
   displayName: null,
-  role: "ADMIN",
+  role: "DEVELOPER",
 };
 export const BOB: CurrentUser = {
   id: "0190a000-0000-7000-8000-000000000b0b",
   email: "bob@example.test",
   displayName: null,
+  role: "DEVELOPER",
+};
+/** Sees and may delete everyone's projects, but changes only their own. */
+export const ADMIN: CurrentUser = {
+  id: "0190a000-0000-7000-8000-0000000ad111",
+  email: "admin@example.test",
+  displayName: "Ada Admin",
   role: "ADMIN",
 };
 

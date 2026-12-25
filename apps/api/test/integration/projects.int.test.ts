@@ -17,7 +17,7 @@ describe("projects API", () => {
       id: alice.id,
       name: "alice@example.test",
       email: "alice@example.test",
-      role: "ADMIN",
+      role: "DEVELOPER",
     });
   });
 

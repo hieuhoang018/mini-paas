@@ -9,3 +9,8 @@ export const createProjectBodySchema = z.strictObject({
 export type CreateProjectBody = z.infer<typeof createProjectBodySchema>;
 
 export const projectParamsSchema = z.strictObject({ projectId: uuidSchema });
+
+/** `GET /projects?all=true`: every user's projects (admins only). */
+export const listProjectsQuerySchema = z.strictObject({
+  all: z.enum(["true", "false"]).optional(),
+});

@@ -66,9 +66,9 @@ export function createLogService({ projects, applications, cluster }: LogService
 
   return {
     async getAppLogs(user, applicationId, query) {
-      const app = await applications.findByIdForOwner(applicationId, user.id);
+      const app = await applications.findVisible(applicationId, user);
       if (!app) throw new NotFoundError("Application");
-      const project = await projects.findByIdForOwner(app.projectId, user.id);
+      const project = await projects.findVisible(app.projectId, user);
       if (!project) throw new NotFoundError("Application");
       if (!cluster) throw clusterUnavailable("Logs are");
 

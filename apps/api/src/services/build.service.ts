@@ -18,7 +18,7 @@ export interface BuildServiceDeps {
 export function createBuildService({ applications, builds }: BuildServiceDeps): BuildService {
   return {
     async list(user, applicationId, page) {
-      const app = await applications.findByIdForOwner(applicationId, user.id);
+      const app = await applications.findVisible(applicationId, user);
       if (!app) throw new NotFoundError("Application");
       return builds.listByApplication(applicationId, page);
     },

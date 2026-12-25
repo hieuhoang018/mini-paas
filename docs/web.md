@@ -69,7 +69,9 @@ renaming, quotas, users, and login.
   the dashboard's wording if the API can't be reached. Validation errors appear next to the
   field they belong to.
 
-There is no login yet: like the API, the dashboard acts as the local admin.
+The dashboard works with dev auth (`AUTH_MODE=dev`), where everyone is the local admin. The
+API already supports GitHub sign-in ([auth.md](auth.md)); the dashboard's sign-in page and
+cookie forwarding come in the next step.
 
 ## Design
 

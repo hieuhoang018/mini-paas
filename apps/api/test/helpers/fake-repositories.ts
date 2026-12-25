@@ -9,7 +9,10 @@ import type {
 } from "../../src/repositories/deployment.repository.js";
 import type { DeletionRepository } from "../../src/repositories/deletion.repository.js";
 import type { ProjectRepository } from "../../src/repositories/project.repository.js";
+import type { Viewer } from "../../src/utils/access.js";
 import { makeApplication, makeDeployment } from "./fixtures.js";
+
+const sees = (viewer: Viewer, ownerId: string) => viewer.role === "ADMIN" || viewer.id === ownerId;
 
 /** In-memory stand-ins so services can be tested without a database. */
 export function fakeProjectRepository(seed: Project[] = []) {
@@ -22,8 +25,9 @@ export function fakeProjectRepository(seed: Project[] = []) {
       return project;
     },
     listByOwner: async (ownerId) => rows.filter((p) => p.ownerId === ownerId),
-    findByIdForOwner: async (id, ownerId) =>
-      rows.find((p) => p.id === id && p.ownerId === ownerId) ?? null,
+    listAll: async () => [...rows],
+    findVisible: async (id, viewer) =>
+      rows.find((p) => p.id === id && sees(viewer, p.ownerId)) ?? null,
   };
   return { repo, rows };
 }
@@ -46,9 +50,9 @@ export function fakeApplicationRepository(seed: Array<{ app: Application; ownerI
       rows
         .filter((r) => r.app.projectId === projectId)
         .map((r): ApplicationWithLatest => ({ ...r.app, latestDeployment: null })),
-    findByIdForOwner: async (id, ownerId) => {
-      const row = rows.find((r) => r.app.id === id && r.ownerId === ownerId);
-      return row ? { ...row.app, latestDeployment: null } : null;
+    findVisible: async (id, viewer) => {
+      const row = rows.find((r) => r.app.id === id && sees(viewer, r.ownerId));
+      return row ? { ...row.app, latestDeployment: null, ownerId: row.ownerId } : null;
     },
   };
   return { repo, created };
@@ -65,7 +69,7 @@ export function fakeDeploymentRepository() {
       };
     },
     listByApplication: async () => ({ items: [], nextCursor: null }),
-    findByIdForOwner: async () => null,
+    findVisible: async () => null,
     findCommitForImage: async () => commitForImage,
   };
   let commitForImage: string | null = null;

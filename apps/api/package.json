@@ -9,7 +9,8 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "auth:claim-dev-data": "tsx --env-file-if-exists=../../.env src/cli/claim-dev-data.ts"
   },
   "dependencies": {
     "@kubernetes/client-node": "^2.0.2",

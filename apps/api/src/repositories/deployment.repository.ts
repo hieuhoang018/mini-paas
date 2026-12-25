@@ -2,6 +2,7 @@ import { recordAuditEvent, type Deployment, type Job, type PrismaClient } from "
 import { ConflictError } from "../errors/conflict.error.js";
 import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
+import { projectScope, type Viewer } from "../utils/access.js";
 import { toPage } from "../utils/to-page.js";
 
 export type DeploymentBuildSummary = {
@@ -32,8 +33,8 @@ export interface DeploymentRepository {
    */
   queue(input: QueueDeploymentInput): Promise<DeploymentWithJob>;
   listByApplication(applicationId: string, page: PageRequest): Promise<Page<DeploymentWithBuild>>;
-  /** Null when the deployment doesn't exist or belongs to someone else. */
-  findByIdForOwner(id: string, ownerId: string): Promise<DeploymentWithJob | null>;
+  /** Null when the deployment doesn't exist or the viewer may not see its project. */
+  findVisible(id: string, viewer: Viewer): Promise<DeploymentWithJob | null>;
   /** The commit of the app's newest deployment of exactly this image, if any. */
   findCommitForImage(applicationId: string, image: string): Promise<string | null>;
 }
@@ -97,9 +98,9 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
       return toPage(rows, limit);
     },
 
-    findByIdForOwner: (id, ownerId) =>
+    findVisible: (id, viewer) =>
       prisma.deployment.findFirst({
-        where: { id, application: { project: { ownerId } } },
+        where: { id, application: { project: projectScope(viewer) } },
         include: { job: true, ...withBuild },
       }),
 
