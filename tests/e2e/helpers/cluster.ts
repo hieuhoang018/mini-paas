@@ -1,4 +1,9 @@
-import { CoreV1Api, NetworkingV1Api, type V1NetworkPolicy } from "@kubernetes/client-node";
+import {
+  AppsV1Api,
+  CoreV1Api,
+  NetworkingV1Api,
+  type V1NetworkPolicy,
+} from "@kubernetes/client-node";
 import { LABEL_MANAGED_BY, LABEL_PROJECT_ID, MANAGED_BY_VALUE } from "@minipaas/kubernetes";
 import { httpStatusCode, loadKubeConfig } from "@minipaas/kubernetes/client";
 import { E2E } from "./e2e-env.js";
@@ -86,4 +91,26 @@ export async function dryRunPrivilegedPod(
   } catch (err) {
     return { status: httpStatusCode(err) ?? 0, message: String((err as Error).message ?? err) };
   }
+}
+
+/** An app's variables Secret, decoded. Test-only: lets the e2e check what the pod receives. */
+export async function envSecretValues(
+  namespace: string,
+  name: string,
+): Promise<Record<string, string>> {
+  const secret = await coreApi().readNamespacedSecret({ name, namespace });
+  return Object.fromEntries(
+    Object.entries(secret.data ?? {}).map(([k, v]) => [k, Buffer.from(v, "base64").toString()]),
+  );
+}
+
+/** Names of the Secrets a Deployment's containers load with `envFrom`. */
+export async function deploymentEnvFrom(namespace: string, name: string): Promise<string[]> {
+  const kc = loadKubeConfig(E2E.kubeContext);
+  const deployment = await kc
+    .makeApiClient(AppsV1Api)
+    .readNamespacedDeployment({ name, namespace });
+  return (deployment.spec?.template.spec?.containers ?? []).flatMap((c) =>
+    (c.envFrom ?? []).map((source) => source.secretRef?.name ?? ""),
+  );
 }

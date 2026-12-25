@@ -50,6 +50,12 @@ describe("build repository", () => {
   it("queues a GITHUB_BUILD deployment from the app's settings and completes the job", async () => {
     const { app, user } = await seedGithubApp(prisma);
     const { build } = await seedSucceededBuild(prisma, app);
+    await prisma.appEnvVar.createMany({
+      data: [
+        { applicationId: app.id, name: "MODE", secret: false, value: "prod" },
+        { applicationId: app.id, name: "TOKEN", secret: true, encryptedValue: "v1:k1:aaaa:bbbb" },
+      ],
+    });
     const job = await claim();
 
     const result = await builds.queueDeployment(job, { image: IMAGE, digest: DIGEST });
@@ -72,6 +78,11 @@ describe("build repository", () => {
       replicas: 2,
       healthCheckPath: "/healthz",
       status: "QUEUED",
+      // A build's deployment carries the app's variables like a manual one.
+      envVars: [
+        { name: "MODE", value: "prod" },
+        { name: "TOKEN", encryptedValue: "v1:k1:aaaa:bbbb" },
+      ],
     });
     expect(saved.deployment?.job).toMatchObject({ kind: "DEPLOY", status: "PENDING" });
 

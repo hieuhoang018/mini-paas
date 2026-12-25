@@ -1,8 +1,14 @@
 import type { AppWorkloadSpec } from "@minipaas/kubernetes";
 import type { DeploymentContext } from "../types/deployment.types.js";
 
-/** Builds the Kubernetes package's input from the deployment's DB snapshot. */
-export function toWorkloadSpec(ctx: DeploymentContext): AppWorkloadSpec {
+/**
+ * Builds the Kubernetes package's input from the deployment's DB snapshot and its
+ * already-decrypted variables.
+ */
+export function toWorkloadSpec(
+  ctx: DeploymentContext,
+  env: Readonly<Record<string, string>> = {},
+): AppWorkloadSpec {
   return {
     projectId: ctx.projectId,
     applicationId: ctx.applicationId,
@@ -15,5 +21,6 @@ export function toWorkloadSpec(ctx: DeploymentContext): AppWorkloadSpec {
     memoryMiB: ctx.memoryMiB,
     replicas: ctx.replicas,
     ...(ctx.healthCheckPath ? { healthCheckPath: ctx.healthCheckPath } : {}),
+    env,
   };
 }

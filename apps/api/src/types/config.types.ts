@@ -1,3 +1,5 @@
+import type { Keyring } from "@minipaas/secrets";
+
 export interface ApiConfig {
   host: string;
   port: number;
@@ -15,6 +17,8 @@ export interface ApiConfig {
   github: GithubAppConfig | null;
   /** Registry that GitHub builds push to and the worker resolves digests from. */
   registryUrl: string;
+  /** Encrypts secret variables (ENV_ENCRYPTION_KEYS). Null: the env endpoints answer 503. */
+  envKeyring: Keyring | null;
 }
 
 export interface GithubAppConfig {

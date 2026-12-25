@@ -1,4 +1,5 @@
 import { parseRegistryUrl } from "@minipaas/github";
+import { parseKeyring } from "@minipaas/secrets";
 import {
   DEFAULT_KUBE_CONTEXT,
   DEFAULT_LEASE_MS,
@@ -42,5 +43,6 @@ export function loadConfig(
       "WORKER_ROLLOUT_TIMEOUT_MS",
     ),
     registryUrl: parseRegistryUrl(env.REGISTRY_URL),
+    envKeyring: env.ENV_ENCRYPTION_KEYS?.trim() ? parseKeyring(env.ENV_ENCRYPTION_KEYS) : null,
   };
 }

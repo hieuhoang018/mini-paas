@@ -15,6 +15,8 @@ export interface AppWorkloadSpec {
   replicas: number;
   /** HTTP path for health probes. When unset, a TCP check on `containerPort` is used. */
   healthCheckPath?: string;
+  /** Environment variables, already decrypted. Rendered into the app's Secret. */
+  env?: Readonly<Record<string, string>>;
 }
 
 export interface BuildOptions {

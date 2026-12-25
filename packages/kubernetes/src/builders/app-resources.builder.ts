@@ -2,6 +2,7 @@ import type { AppResources } from "../types/app-resources.types.js";
 import type { AppWorkloadSpec, BuildOptions } from "../types/app-spec.types.js";
 import { assertValidAppSpec } from "../validation/app-spec.validation.js";
 import { buildDeployment } from "./deployment.builder.js";
+import { buildEnvSecret } from "./env-secret.builder.js";
 import { buildIngress } from "./ingress.builder.js";
 import { buildNamespace } from "./namespace.builder.js";
 import { buildNetworkPolicy } from "./network-policy.builder.js";
@@ -13,6 +14,7 @@ export function buildAppResources(spec: AppWorkloadSpec, options: BuildOptions =
   return {
     namespace: buildNamespace(spec.namespace, spec.projectId),
     networkPolicy: buildNetworkPolicy(spec.namespace, spec.projectId, options),
+    envSecret: buildEnvSecret(spec),
     deployment: buildDeployment(spec),
     service: buildService(spec),
     ingress: buildIngress(spec, options),

@@ -8,6 +8,7 @@ export type AuditAction =
   | "application.deletion_requested"
   | "application.deleted"
   | "application.deletion_failed"
+  | "application.env_updated"
   | "github.installation_linked"
   | "github.installation_removed"
   | "github.installation_suspended"

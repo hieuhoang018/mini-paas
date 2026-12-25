@@ -11,6 +11,7 @@ import {
   LABEL_MANAGED_BY,
   LABEL_PROJECT_ID,
   MANAGED_BY_VALUE,
+  envSecretName,
   workloadName,
 } from "@minipaas/kubernetes";
 import { FIELD_MANAGER } from "../../constants/defaults.js";
@@ -93,6 +94,7 @@ export function createKubernetesGateway(kc: KubeConfig): KubernetesGateway {
       await applyOne(resources.namespace);
       const namespaced = [
         resources.networkPolicy,
+        resources.envSecret,
         resources.deployment,
         resources.service,
         resources.ingress,
@@ -131,6 +133,11 @@ export function createKubernetesGateway(kc: KubeConfig): KubernetesGateway {
         { apiVersion: "networking.k8s.io/v1", kind: "Ingress", metadata: { name, namespace } },
         { apiVersion: "v1", kind: "Service", metadata: { name, namespace } },
         { apiVersion: "apps/v1", kind: "Deployment", metadata: { name, namespace } },
+        {
+          apiVersion: "v1",
+          kind: "Secret",
+          metadata: { name: envSecretName(applicationId), namespace },
+        },
       ];
       for (const target of targets) await deleteOwned(target, owner);
     },

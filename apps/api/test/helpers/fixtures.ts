@@ -77,6 +77,7 @@ export function makeDeployment(overrides: Partial<DeploymentWithBuild> = {}): De
     healthCheckPath: null,
     trigger: "MANUAL",
     commitSha: null,
+    envVars: [],
     build: null,
     status: "QUEUED",
     errorCode: null,

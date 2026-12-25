@@ -17,6 +17,7 @@
     "@minipaas/db": "workspace:*",
     "@minipaas/github": "workspace:*",
     "@minipaas/kubernetes": "workspace:*",
+    "@minipaas/secrets": "workspace:*",
     "pino": "^10.4.0"
   },
   "devDependencies": {

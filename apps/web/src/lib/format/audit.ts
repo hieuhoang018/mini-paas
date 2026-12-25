@@ -1,6 +1,7 @@
 import type { AuditEventDto } from "@minipaas/contracts";
 import { notDeployedReason } from "./builds";
 import { shortSha } from "./commits";
+import { describeEnvChange } from "./env-vars";
 import { shortDeploymentId } from "./ids";
 import type { StatusTone } from "./status";
 
@@ -33,6 +34,8 @@ export function describeEvent(event: AuditEventDto): string {
       return `Application ${slug ?? ""} deleted`.replace("  ", " ");
     case "application.deletion_failed":
       return `Application deletion failed (${code})`;
+    case "application.env_updated":
+      return describeEnvChange(event.metadata as Record<string, unknown> | null);
     case "deployment.queued": {
       const commit = meta(event, "commitSha");
       return commit

@@ -10,6 +10,7 @@ describe("buildAppResources", () => {
     expect(objects.map((o) => o.kind)).toEqual([
       "Namespace",
       "NetworkPolicy",
+      "Secret",
       "Deployment",
       "Service",
       "Ingress",
@@ -19,6 +20,7 @@ describe("buildAppResources", () => {
     }
     const namespaced = [
       resources.networkPolicy,
+      resources.envSecret,
       resources.deployment,
       resources.service,
       resources.ingress,

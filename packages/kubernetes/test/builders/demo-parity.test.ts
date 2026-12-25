@@ -36,7 +36,8 @@ describe("builders match the verified M0 demo", () => {
   it("pod and container security, resources, ports, probes", () => {
     const pick = (d: V1Deployment) => {
       const pod = d.spec?.template.spec;
-      const { name: _name, ...container } = pod?.containers[0] ?? { name: "" };
+      // envFrom is MiniPaaS's own Secret; the demo has no variables.
+      const { name: _name, envFrom: _envFrom, ...container } = pod?.containers[0] ?? { name: "" };
       return {
         automountServiceAccountToken: pod?.automountServiceAccountToken,
         enableServiceLinks: pod?.enableServiceLinks,

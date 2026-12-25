@@ -12,6 +12,7 @@ import type {
 } from "../types/processor.types.js";
 import type { RolloutVerdict } from "../types/rollout.types.js";
 import { sleep as defaultSleep } from "../utils/sleep.js";
+import { resolveEnv } from "./env-resolver.service.js";
 import { classifyError } from "./error-classifier.service.js";
 import { attemptsExhausted, gaveUpFailure, runJobAttempt } from "./job-attempt.service.js";
 import { evaluateRollout, rolloutTimeoutFailure } from "./rollout.service.js";
@@ -47,7 +48,8 @@ export function createDeploymentProcessor(deps: DeploymentProcessorDeps): Deploy
     }
 
     const options = deps.ingressClassName ? { ingressClassName: deps.ingressClassName } : {};
-    const resources = buildAppResources(toWorkloadSpec(ctx), options);
+    const env = resolveEnv(ctx.applicationId, ctx.envVars, deps.envKeyring ?? null);
+    const resources = buildAppResources(toWorkloadSpec(ctx, env), options);
     await deps.deployments.markApplying(job);
     await deps.gateway.apply(resources);
     log.info("applied resources; waiting for rollout");

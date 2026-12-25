@@ -5,4 +5,4 @@ import { proxyToApi } from "@/lib/api/proxy";
 // address or credentials reach the browser.
 const forward = (request: Request) => proxyToApi(request, apiUrl());
 
-export { forward as DELETE, forward as GET, forward as PATCH, forward as POST };
+export { forward as DELETE, forward as GET, forward as PATCH, forward as POST, forward as PUT };

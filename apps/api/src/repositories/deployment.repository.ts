@@ -1,4 +1,10 @@
-import { recordAuditEvent, type Deployment, type Job, type PrismaClient } from "@minipaas/db";
+import {
+  recordAuditEvent,
+  snapshotEnvVars,
+  type Deployment,
+  type Job,
+  type PrismaClient,
+} from "@minipaas/db";
 import { ConflictError } from "../errors/conflict.error.js";
 import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
@@ -28,8 +34,8 @@ export interface QueueDeploymentInput {
 export interface DeploymentRepository {
   /**
    * Atomically: rejects if the app is being deleted or already has a QUEUED/APPLYING
-   * deployment, saves `config`
-   * as the app's desired settings, marks the app DEPLOYING, and creates Deployment + Job.
+   * deployment, saves `config` as the app's desired settings, marks the app DEPLOYING, and
+   * creates Deployment + Job. The deployment snapshots the app's variables.
    */
   queue(input: QueueDeploymentInput): Promise<DeploymentWithJob>;
   listByApplication(applicationId: string, page: PageRequest): Promise<Page<DeploymentWithBuild>>;
@@ -73,7 +79,15 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
         });
 
         const deployment = await tx.deployment.create({
-          data: { applicationId, requestedById, ...config, commitSha, job: { create: {} } },
+          data: {
+            applicationId,
+            requestedById,
+            ...config,
+            commitSha,
+            // Variables as saved right now; secrets stay encrypted (ADR 0003).
+            envVars: await snapshotEnvVars(tx, applicationId),
+            job: { create: {} },
+          },
           include: { job: true, ...withBuild },
         });
         await recordAuditEvent(tx, {

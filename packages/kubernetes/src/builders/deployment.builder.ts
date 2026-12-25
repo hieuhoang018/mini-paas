@@ -9,7 +9,7 @@ import {
 import { ANNOTATION_DEPLOYMENT_ID } from "../constants/labels.js";
 import type { AppWorkloadSpec } from "../types/app-spec.types.js";
 import { appLabels, selectorLabels } from "../utils/labels.js";
-import { workloadName } from "../utils/names.js";
+import { envSecretName, workloadName } from "../utils/names.js";
 import { cpuQuantity, memoryQuantity } from "../utils/quantities.js";
 import { buildLivenessProbe, buildReadinessProbe } from "./probe.builder.js";
 
@@ -51,6 +51,8 @@ export function buildDeployment(spec: AppWorkloadSpec): V1Deployment {
               name: CONTAINER_NAME,
               image: spec.image,
               ports: [{ name: PORT_NAME, containerPort: spec.containerPort }],
+              // Every variable, plain or secret, comes from the app's Secret.
+              envFrom: [{ secretRef: { name: envSecretName(spec.applicationId) } }],
               securityContext: {
                 allowPrivilegeEscalation: false,
                 capabilities: { drop: ["ALL"], add: [...ADDED_CAPABILITIES] },

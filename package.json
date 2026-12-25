@@ -22,6 +22,7 @@
     "db:migrate": "pnpm --filter @minipaas/db migrate:dev",
     "db:generate": "pnpm --filter @minipaas/db generate",
     "auth:claim-dev-data": "pnpm build:packages && pnpm --filter @minipaas/api auth:claim-dev-data",
+    "env:reencrypt": "pnpm build:packages && pnpm --filter @minipaas/api env:reencrypt",
     "doctor": "bash scripts/doctor.sh",
     "cluster:up": "bash scripts/cluster-up.sh",
     "cluster:down": "bash scripts/cluster-down.sh",

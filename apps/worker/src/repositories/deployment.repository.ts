@@ -1,4 +1,4 @@
-import { recordAuditEvent, type PrismaClient } from "@minipaas/db";
+import { parseEnvSnapshot, recordAuditEvent, type PrismaClient } from "@minipaas/db";
 import type { DeploymentContext } from "../types/deployment.types.js";
 import type { DeploymentFailure } from "../types/failure.types.js";
 import type { DeployJob } from "../types/job.types.js";
@@ -47,6 +47,7 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
         memoryMiB: row.memoryMiB,
         replicas: row.replicas,
         healthCheckPath: row.healthCheckPath,
+        envVars: parseEnvSnapshot(row.envVars),
       };
     },
 

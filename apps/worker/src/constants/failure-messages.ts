@@ -15,6 +15,8 @@ export const FAILURE_MESSAGES = {
   forbidden: "The worker isn't allowed to change the cluster.",
   clusterUnavailable: "The Kubernetes API is temporarily unavailable.",
   registryUnavailable: "The image registry could not be reached.",
+  secretsUnavailable:
+    "A secret environment variable couldn't be read. Set it again in the app's settings, or ask an admin to check the platform's encryption key.",
   unexpected: "An unexpected error occurred while deploying.",
   gaveUp: (attempts: number) => `Gave up after ${attempts} attempts.`,
 } as const;

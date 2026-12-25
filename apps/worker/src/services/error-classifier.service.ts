@@ -2,6 +2,7 @@ import { InvalidAppSpecError } from "@minipaas/kubernetes";
 import { FAILURE_MESSAGES } from "../constants/failure-messages.js";
 import { KubernetesApplyError } from "../errors/kubernetes-apply.error.js";
 import { OwnershipConflictError } from "../errors/ownership-conflict.error.js";
+import { SecretsUnavailableError } from "../errors/secrets-unavailable.error.js";
 import type { DeploymentFailure } from "../types/failure.types.js";
 import { httpStatusCode, networkErrorCode } from "@minipaas/kubernetes/client";
 
@@ -14,6 +15,14 @@ export function classifyError(err: unknown): DeploymentFailure {
     return {
       code: "INVALID_SPEC",
       safeMessage: `${FAILURE_MESSAGES.invalidSpec}: ${err.message}`,
+      retryable: false,
+    };
+  }
+  // Trying again won't make a missing key appear or a modified value valid.
+  if (err instanceof SecretsUnavailableError) {
+    return {
+      code: "SECRETS_UNAVAILABLE",
+      safeMessage: FAILURE_MESSAGES.secretsUnavailable,
       retryable: false,
     };
   }

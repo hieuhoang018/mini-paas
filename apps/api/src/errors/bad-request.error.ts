@@ -7,7 +7,8 @@ export type BadRequestCode =
   | "UNSUPPORTED_REPOSITORY_NAME"
   | "GITHUB_APP_IMAGE"
   | "INVALID_WEBHOOK"
-  | "GITHUB_USER_NOT_FOUND";
+  | "GITHUB_USER_NOT_FOUND"
+  | "ENV_VAR_UNKNOWN";
 
 /** A well-formed request the API can't act on, with a stable code. */
 export class BadRequestError extends AppError {

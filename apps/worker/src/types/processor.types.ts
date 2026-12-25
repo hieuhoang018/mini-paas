@@ -1,3 +1,4 @@
+import type { Keyring } from "@minipaas/secrets";
 import type { Logger } from "pino";
 import type { ImageDigestResolver } from "@minipaas/github";
 import type { BuildRepository } from "../repositories/build.repository.js";
@@ -42,6 +43,8 @@ export interface DeploymentProcessorDeps extends AttemptDeps {
   rolloutTimeoutMs: number;
   rolloutPollIntervalMs: number;
   ingressClassName?: string;
+  /** Decrypts secret variables. Null when ENV_ENCRYPTION_KEYS isn't set. */
+  envKeyring?: Keyring | null;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 

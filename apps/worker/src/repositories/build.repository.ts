@@ -1,4 +1,4 @@
-import { recordAuditEvent, type Prisma, type PrismaClient } from "@minipaas/db";
+import { recordAuditEvent, snapshotEnvVars, type Prisma, type PrismaClient } from "@minipaas/db";
 import type {
   BuildDeployContext,
   BuildDeployErrorCode,
@@ -102,6 +102,7 @@ export function createBuildRepository(prisma: PrismaClient): BuildRepository {
             memoryMiB: app.memoryMiB,
             replicas: app.replicas,
             healthCheckPath: app.healthCheckPath,
+            envVars: await snapshotEnvVars(tx, app.id),
             trigger: "GITHUB_BUILD",
             commitSha: ctx.commitSha,
             job: { create: {} },

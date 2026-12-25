@@ -1,3 +1,4 @@
+import { parseKeyring } from "@minipaas/secrets";
 import type { ApiConfig } from "../types/config.types.js";
 import { loadAuthConfig } from "./auth-env.js";
 import { loadGithubConfig, loadRegistryUrl } from "./github-env.js";
@@ -27,5 +28,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     kubeContext: env.KUBE_CONTEXT || "k3d-minipaas",
     github: loadGithubConfig(env),
     registryUrl: loadRegistryUrl(env),
+    envKeyring: env.ENV_ENCRYPTION_KEYS?.trim() ? parseKeyring(env.ENV_ENCRYPTION_KEYS) : null,
   };
 }

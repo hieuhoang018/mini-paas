@@ -20,7 +20,18 @@ describe("loadConfig", () => {
       kubeContext: "k3d-minipaas",
       github: null,
       registryUrl: "https://ghcr.io",
+      envKeyring: null,
     });
+  });
+
+  it("reads ENV_ENCRYPTION_KEYS; a bad value fails without being echoed", () => {
+    const key = Buffer.alloc(32, 1).toString("base64");
+    expect(loadConfig({ DATABASE_URL, ENV_ENCRYPTION_KEYS: `k1:${key}` }).envKeyring?.ids).toEqual([
+      "k1",
+    ]);
+    expect(() => loadConfig({ DATABASE_URL, ENV_ENCRYPTION_KEYS: "k1:c2hvcnQ=" })).toThrow(
+      /^(?!.*c2hvcnQ).*ENV_ENCRYPTION_KEYS/,
+    );
   });
 
   it("reads overrides from env", () => {

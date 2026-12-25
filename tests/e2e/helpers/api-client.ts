@@ -52,6 +52,12 @@ export interface EventView {
   metadata: Record<string, unknown>;
 }
 
+export interface EnvVarView {
+  name: string;
+  secret: boolean;
+  value: string | null;
+}
+
 export interface ProjectView {
   id: string;
   slug: string;
@@ -89,6 +95,10 @@ export function createApiClient(baseUrl = apiBaseUrl()) {
         `/api/v1/applications/${applicationId}/deployments`,
         overrides,
       ),
+    putEnv: (applicationId: string, variables: unknown[]) =>
+      call<{ variables: EnvVarView[] }>("PUT", `/api/v1/applications/${applicationId}/env`, {
+        variables,
+      }),
     getDeployment: (id: string) => call<DeploymentView>("GET", `/api/v1/deployments/${id}`),
     deleteApplication: (id: string, confirm: string) =>
       call<{ status: string }>("DELETE", `/api/v1/applications/${id}?confirm=${confirm}`),

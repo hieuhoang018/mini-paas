@@ -1,4 +1,4 @@
-import type { DeploymentStatus } from "@minipaas/db";
+import type { DeploymentStatus, EnvVarSnapshot } from "@minipaas/db";
 
 /** Everything the worker needs from the DB to render and apply one deployment. */
 export interface DeploymentContext {
@@ -14,6 +14,8 @@ export interface DeploymentContext {
   memoryMiB: number;
   replicas: number;
   healthCheckPath: string | null;
+  /** Variables as queued; secrets still encrypted. */
+  envVars: EnvVarSnapshot[];
 }
 
 export type ActiveDeploymentStatus = Extract<DeploymentStatus, "QUEUED" | "APPLYING">;

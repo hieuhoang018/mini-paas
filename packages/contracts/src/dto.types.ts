@@ -102,6 +102,27 @@ export type ApplicationSourceDto =
       workflowPath: string;
     };
 
+/** One environment variable. `value` is always null for secrets: they are write-only. */
+export interface EnvVarDto {
+  name: string;
+  secret: boolean;
+  value: string | null;
+  updatedAt: string;
+}
+
+export interface EnvVarsDto {
+  variables: EnvVarDto[];
+}
+
+/**
+ * One item of `PUT /applications/:id/env`. `keep: true` leaves a stored secret unchanged
+ * (the client never has its value).
+ */
+export type EnvVarInput =
+  | { name: string; secret: false; value: string }
+  | { name: string; secret: true; value: string }
+  | { name: string; secret: true; keep: true };
+
 export interface ApplicationDto {
   id: string;
   projectId: string;

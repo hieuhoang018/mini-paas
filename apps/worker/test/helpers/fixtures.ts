@@ -121,6 +121,7 @@ export function makeContext(overrides: Partial<DeploymentContext> = {}): Deploym
     memoryMiB: 128,
     replicas: 1,
     healthCheckPath: null,
+    envVars: [],
     ...overrides,
   };
 }

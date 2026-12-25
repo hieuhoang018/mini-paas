@@ -31,7 +31,7 @@ server runs, so a built dashboard can point at any API without rebuilding.
 | `/apps/:id/deploys/:deploymentId` | Timeline, settings used, the commit and digest for builds, the failure code with a hint and "Retry", and its logs |
 | `/apps/:id/builds`                | GitHub apps only: builds with status, commit, run link, and the deployment or why it wasn't deployed              |
 | `/apps/:id/logs`                  | Recent output per pod: line count, previous container, search, follow or pause, copy, download                    |
-| `/apps/:id/settings`              | Image, port, health check, CPU and memory ("Save and deploy"), GitHub source (read-only), the URL, and delete     |
+| `/apps/:id/settings`              | Image, port, health check, CPU and memory, environment variables, GitHub source (read-only), the URL, and delete  |
 | `/github`                         | Linked GitHub accounts and their repositories, "Install GitHub App", and the App's permissions                    |
 | `/github/setup`                   | The GitHub App's setup URL: links the installation GitHub sends back, then confirms or explains why it couldn't   |
 | `/users`                          | Admins only: users (role, disable/enable, last sign-in), pending invites, and "Invite user"                       |
@@ -59,8 +59,14 @@ GitHub apps deploy their successful builds ([github.md](github.md)). Their Deplo
 deployed there is nothing to redeploy, so both wait. The repository, branch, and workflow
 can't be changed after creating the app.
 
-Not in the dashboard yet, because the platform doesn't support them: environment variables
-and secrets, custom domains, changing an app's GitHub repository or branch, usage metrics,
+Environment variables ([env-vars.md](env-vars.md)) have their own "Save and deploy" in
+Settings. Plain values are edited in place; secrets show as dots, with Replace to set a new
+value. A variable's kind is chosen when it's added. A never-deployed app, a GitHub app
+without a deployed build, or an app with a deployment running only saves; the variables
+apply with the next deploy. Admins see others' variables read-only. Without
+`ENV_ENCRYPTION_KEYS` the section says variables are turned off.
+
+Not in the dashboard yet, because the platform doesn't support them: custom domains, changing an app's GitHub repository or branch, usage metrics,
 renaming, quotas, listing or revoking your other sessions.
 
 ## How it talks to the API

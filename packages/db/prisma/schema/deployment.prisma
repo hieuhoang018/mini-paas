@@ -14,6 +14,9 @@ model Deployment {
   trigger          DeploymentTrigger    @default(MANUAL)
   /// The commit a GitHub build deployed. Null for image apps.
   commitSha        String?              @map("commit_sha")
+  /// Variables as they were when queued (ADR 0003): `[{name, value}]` for plain values,
+  /// `[{name, encryptedValue}]` for secrets, which stay encrypted until the worker applies them.
+  envVars          Json                 @default("[]") @map("env_vars")
   status           DeploymentStatus     @default(QUEUED)
   errorCode        DeploymentErrorCode? @map("error_code")
   /// Sanitized, user-safe text. Never raw cluster errors or stack traces.

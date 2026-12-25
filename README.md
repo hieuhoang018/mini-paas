@@ -68,6 +68,7 @@ packages/contracts/           API response types shared by the API and dashboard
 packages/db/                  Prisma schema, migrations, and database client
 packages/github/              GitHub App auth, webhook checks and parsing, image digest lookup
 packages/kubernetes/          Builds an app's Kubernetes objects (pure, no cluster I/O)
+packages/secrets/             Encrypts app secret variables (AES-256-GCM, versioned keys)
 tests/e2e/                    End-to-end test against the local cluster
 infra/local/k3d-config.yaml   Local cluster definition
 infra/local/registries.yaml   Lets the cluster pull from the local test registry

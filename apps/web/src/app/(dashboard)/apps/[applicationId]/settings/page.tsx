@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { DeleteApplication } from "@/components/applications/delete-application";
+import { EnvVarsEditor } from "@/components/applications/env-vars-editor";
 import { GithubSourceSettings } from "@/components/applications/github-source-settings";
 import { SettingsForm } from "@/components/applications/settings-form";
 import { CopyButton } from "@/components/ui/copy-button";
 import { getApplication } from "@/lib/api/applications";
 import { listBuilds } from "@/lib/api/builds";
+import { getEnvVars } from "@/lib/api/env-vars";
 import { orNotFound } from "@/lib/api/or-not-found";
 import { isActiveDeployment } from "@/lib/format/status";
 import { getMe } from "@/lib/api/platform";
@@ -27,10 +29,13 @@ export default async function AppSettingsPage({ params }: Props) {
     );
   }
   const deploying = app.latestDeployment ? isActiveDeployment(app.latestDeployment.status) : false;
-  const [project, me] = await Promise.all([getProject(app.projectId), getMe()]);
-  const locked =
-    notOwnerReason(project, me) ??
-    (deploying ? "Wait for the current deployment to finish." : undefined);
+  const [project, me, envVars] = await Promise.all([
+    getProject(app.projectId),
+    getMe(),
+    getEnvVars(app.id),
+  ]);
+  const notOwner = notOwnerReason(project, me);
+  const locked = notOwner ?? (deploying ? "Wait for the current deployment to finish." : undefined);
   const latestBuild =
     app.source.type === "GITHUB"
       ? ((await listBuilds(app.id, undefined, 1)).items[0] ?? null)
@@ -43,6 +48,27 @@ export default async function AppSettingsPage({ params }: Props) {
       </p>
       {/* Remount when the saved settings change so the form starts from them. */}
       <SettingsForm key={app.updatedAt} app={app} locked={locked} />
+
+      {envVars ? (
+        // Remount after a save so the editor starts from what's stored.
+        <EnvVarsEditor
+          key={envVars.map((v) => `${v.name}@${v.updatedAt}`).join("|")}
+          app={app}
+          variables={envVars}
+          readOnlyReason={notOwner}
+          deploying={deploying}
+        />
+      ) : (
+        <section id="environment" className="card stack" aria-labelledby="env-heading">
+          <h2 id="env-heading" className="section-title">
+            Environment variables
+          </h2>
+          <p className="notice small">
+            Environment variables are turned off on this platform. An admin turns them on by setting
+            ENV_ENCRYPTION_KEYS for the API and the worker (see docs/env-vars.md).
+          </p>
+        </section>
+      )}
 
       <GithubSourceSettings app={app} latestBuild={latestBuild} />
 

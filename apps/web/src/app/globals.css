@@ -352,6 +352,12 @@ h3 {
   border-color: var(--failed);
 }
 
+/* Browsers paint autofilled fields their own colour; keep the theme's. */
+.input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--canvas-lowest) inset;
+}
+
 .input.mono {
   font-family: var(--font-code);
 }

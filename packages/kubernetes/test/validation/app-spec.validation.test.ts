@@ -41,4 +41,39 @@ describe("assertValidAppSpec", () => {
   ])("rejects bad %s", (field, overrides) => {
     expect(fieldOf(overrides)).toBe(field);
   });
+
+  it("accepts variables at the limits", () => {
+    const env = Object.fromEntries(
+      Array.from({ length: 50 }, (_, i) => [`VAR_${i}`, "x".repeat(1000)]),
+    );
+    expect(() => assertValidAppSpec(sampleSpec({ env }))).not.toThrow();
+    expect(() => assertValidAppSpec(sampleSpec({ env: { _X: "", A1: "ü" } }))).not.toThrow();
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["lowercase name", { lower: "x" }],
+    ["leading digit", { "1A": "x" }],
+    ["dash", { "A-B": "x" }],
+    ["reserved KUBERNETES_", { KUBERNETES_SERVICE_HOST: "x" }],
+    ["reserved MINIPAAS_", { MINIPAAS_APP: "x" }],
+    ["long name", { ["A".repeat(129)]: "x" }],
+    ["long value", { BIG: "x".repeat(8 * 1024 + 1) }],
+    ["too many", Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`V${i}`, ""]))],
+    [
+      "too large in total",
+      Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`V${i}`, "x".repeat(8 * 1024)])),
+    ],
+  ])("rejects env with %s", (_label, env) => {
+    expect(fieldOf({ env })).toBe("env");
+  });
+
+  it("never puts a value in the error message", () => {
+    try {
+      assertValidAppSpec(sampleSpec({ env: { lower: "s3cret-value" } }));
+      expect.unreachable();
+    } catch (err) {
+      expect((err as Error).message).toContain("lower");
+      expect((err as Error).message).not.toContain("s3cret-value");
+    }
+  });
 });

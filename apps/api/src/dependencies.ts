@@ -21,6 +21,7 @@ import { createAuditRepository } from "./repositories/audit.repository.js";
 import { createBuildRepository } from "./repositories/build.repository.js";
 import { createDeletionRepository } from "./repositories/deletion.repository.js";
 import { createDeploymentRepository } from "./repositories/deployment.repository.js";
+import { createEnvVarRepository } from "./repositories/env-var.repository.js";
 import { createGithubInstallationRepository } from "./repositories/github-installation.repository.js";
 import { createProjectRepository } from "./repositories/project.repository.js";
 import { createWebhookDeliveryRepository } from "./repositories/webhook-delivery.repository.js";
@@ -29,6 +30,7 @@ import { createAuditService } from "./services/audit.service.js";
 import { createBuildService } from "./services/build.service.js";
 import { createClusterService } from "./services/cluster.service.js";
 import { createDeploymentService } from "./services/deployment.service.js";
+import { createEnvVarService } from "./services/env-var.service.js";
 import { createGithubWebhookService } from "./services/github-webhook.service.js";
 import { createGithubService } from "./services/github.service.js";
 import { createLogService } from "./services/log.service.js";
@@ -46,7 +48,8 @@ import type { GithubIntegration } from "./types/github.types.js";
  */
 export function createServices(
   prisma: PrismaClient,
-  config: Pick<ApiConfig, "appDomain" | "appPublicPort" | "registryUrl">,
+  config: Pick<ApiConfig, "appDomain" | "appPublicPort" | "registryUrl"> &
+    Partial<Pick<ApiConfig, "envKeyring">>,
   cluster?: ClusterReader,
   github: GithubIntegration | null = null,
   githubUsers: Pick<GithubOAuthClient, "findUserByLogin"> | null = null,
@@ -74,6 +77,11 @@ export function createServices(
       github: githubService,
     }),
     deployments: createDeploymentService({ applications, deployments }),
+    envVars: createEnvVarService({
+      applications,
+      envVars: createEnvVarRepository(prisma),
+      keyring: config.envKeyring ?? null,
+    }),
     builds: createBuildService({ applications, builds: createBuildRepository(prisma) }),
     logs: createLogService({ projects, applications, cluster }),
     runtime: createRuntimeService({ projects, applications, cluster }),

@@ -2,6 +2,7 @@ import { InvalidAppSpecError } from "@minipaas/kubernetes";
 import { describe, expect, it } from "vitest";
 import { KubernetesApplyError } from "../../src/errors/kubernetes-apply.error.js";
 import { OwnershipConflictError } from "../../src/errors/ownership-conflict.error.js";
+import { SecretsUnavailableError } from "../../src/errors/secrets-unavailable.error.js";
 import { classifyError } from "../../src/services/error-classifier.service.js";
 
 const http = (code: number) => Object.assign(new Error(`HTTP ${code}`), { code });
@@ -10,6 +11,7 @@ describe("classifyError", () => {
   it.each([
     [new InvalidAppSpecError("image", "bad"), "INVALID_SPEC", false],
     [new OwnershipConflictError("Service", "app-x"), "INTERNAL_ERROR", false],
+    [new SecretsUnavailableError("TOKEN", "UNKNOWN_KEY"), "SECRETS_UNAVAILABLE", false],
     [new KubernetesApplyError("Deployment", http(422)), "INVALID_SPEC", false],
     [new KubernetesApplyError("Ingress", http(422)), "INGRESS_FAILURE", false],
     [new KubernetesApplyError("Deployment", http(403)), "K8S_UNAVAILABLE", false],

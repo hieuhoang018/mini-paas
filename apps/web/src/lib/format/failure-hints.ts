@@ -9,6 +9,8 @@ const HINTS: Record<string, string> = {
   K8S_UNAVAILABLE: "The cluster couldn't be reached. Retry once it's back.",
   INGRESS_FAILURE: "The app's route couldn't be created. Retry, and check the cluster's ingress.",
   INVALID_SPEC: "Check the app's settings and deploy again.",
+  SECRETS_UNAVAILABLE:
+    "Set the secret again in Settings → Environment variables, then deploy. If it keeps failing, an admin should check the platform's encryption key.",
 };
 
 const FALLBACK = "Check the app's logs, then retry the deployment.";

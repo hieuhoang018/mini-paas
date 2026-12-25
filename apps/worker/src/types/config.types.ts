@@ -1,3 +1,5 @@
+import type { Keyring } from "@minipaas/secrets";
+
 export interface WorkerConfig {
   databaseUrl: string;
   /** kubectl context the worker acts on. Never inferred from the current context. */
@@ -13,4 +15,6 @@ export interface WorkerConfig {
   rolloutTimeoutMs: number;
   /** Registry GitHub builds push to (REGISTRY_URL, default https://ghcr.io); read anonymously. */
   registryUrl: string;
+  /** Decrypts secret variables (ENV_ENCRYPTION_KEYS). Null: apps with secrets fail to deploy. */
+  envKeyring: Keyring | null;
 }

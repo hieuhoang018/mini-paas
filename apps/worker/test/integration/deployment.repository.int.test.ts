@@ -42,7 +42,18 @@ describe("deployment repository", () => {
       memoryMiB: 128,
       replicas: 1,
       healthCheckPath: null,
+      envVars: [],
     });
+  });
+
+  it("loads the variable snapshot as stored, secrets still encrypted", async () => {
+    const { deployment } = await seedQueuedDeployment(prisma);
+    const envVars = [
+      { name: "A", value: "1" },
+      { name: "B", encryptedValue: "v1:k1:aaaa:bbbb" },
+    ];
+    await prisma.deployment.update({ where: { id: deployment.id }, data: { envVars } });
+    expect((await deployments.loadContext(deployment.id))?.envVars).toEqual(envVars);
   });
 
   it("moves QUEUED -> APPLYING -> READY and marks the app RUNNING", async () => {

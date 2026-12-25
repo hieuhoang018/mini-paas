@@ -13,8 +13,8 @@ your dev data.
 ## End-to-end test
 
 `tests/e2e` builds everything, then starts the real API (on port 3101, so a dev API on
-3001 can keep running) and the real worker as separate processes. It drives them over HTTP
-like a user would:
+3001 can keep running) and the real worker as separate processes, sharing a throwaway
+`ENV_ENCRYPTION_KEYS` made for the run. It drives them over HTTP like a user would:
 
 1. Create a project and an app (`nginx:1.28-alpine`).
 2. Deploy, wait for `READY`, and request the app through Traefik on `127.0.0.1:8080`.
@@ -24,12 +24,15 @@ like a user would:
    NetworkPolicy, and a privileged pod is refused (server-side dry run, nothing is created).
 5. Deploy a missing image, expect `FAILED` / `IMAGE_PULL_FAILED`, and check the running
    version still serves.
-6. Redeploy `nginx:1.29-alpine` and check the new version serves.
-7. Check the app's audit trail: three deploys by the user, their outcomes by the worker.
-8. Try to delete the project while it still has the app (expect 409).
-9. Delete the app: its record, Service, and Ingress are gone, the project's events show
-   the deletion, and Traefik returns 404.
-10. Delete the project: its record is gone and its namespace is terminating.
+6. Save a plain and a secret environment variable; the secret's value never comes back.
+7. Redeploy `nginx:1.29-alpine` and check the new version serves.
+8. Check the app's Deployment loads its variables Secret and the Secret holds both values.
+9. Check the app's audit trail: three deploys by the user, their outcomes by the worker,
+   and the variable change.
+10. Try to delete the project while it still has the app (expect 409).
+11. Delete the app: its record, Service, and Ingress are gone, the project's events show
+    the deletion, and Traefik returns 404.
+12. Delete the project: its record is gone and its namespace is terminating.
 
 A second spec checks the built dashboard. It starts `next start` (port 3102) against the
 same API and worker, deploys an app, and then checks that:

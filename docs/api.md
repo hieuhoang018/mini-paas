@@ -56,6 +56,7 @@ Every error has the same shape:
 | 400    | `INVALID_WEBHOOK`                                               | Signed webhook with bad headers or body          |
 | 401    | `INVALID_SIGNATURE`                                             | Webhook signature missing or wrong               |
 | 400    | `GITHUB_USER_NOT_FOUND`                                         | Invite for a username GitHub doesn't know        |
+| 400    | `ENV_VAR_UNKNOWN`                                               | `keep` for a variable that isn't a stored secret |
 | 401    | `UNAUTHORIZED`                                                  | Not signed in (no or expired session)            |
 | 403    | `ORIGIN_REJECTED`                                               | State change without the dashboard's `Origin`    |
 | 403    | `ADMIN_ONLY`, `NOT_OWNER`, `CANNOT_CHANGE_SELF`                 | Signed in, but not allowed                       |
@@ -69,6 +70,7 @@ Every error has the same shape:
 | 503    | `CLUSTER_UNAVAILABLE`                                           | Logs or runtime requested, cluster unreachable   |
 | 503    | `GITHUB_NOT_CONFIGURED`                                         | GitHub endpoint used, no GitHub App configured   |
 | 503    | `SIGN_IN_NOT_CONFIGURED`                                        | Invite created while `AUTH_MODE=dev`             |
+| 503    | `ENV_VARS_NOT_CONFIGURED`                                       | Variables used without `ENV_ENCRYPTION_KEYS`     |
 
 ## Health
 
@@ -97,6 +99,8 @@ Every error has the same shape:
 | POST   | `/api/v1/applications/:applicationId/deployments`     | 202     |
 | GET    | `/api/v1/applications/:applicationId/deployments`     | 200     |
 | GET    | `/api/v1/deployments/:deploymentId`                   | 200     |
+| GET    | `/api/v1/applications/:applicationId/env`             | 200     |
+| PUT    | `/api/v1/applications/:applicationId/env` (owner)     | 200     |
 | GET    | `/api/v1/applications/:applicationId/builds`          | 200     |
 | GET    | `/api/v1/applications/:applicationId/logs`            | 200     |
 | GET    | `/api/v1/applications/:applicationId/runtime`         | 200     |
@@ -183,6 +187,31 @@ Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `RE
 `GITHUB_BUILD` for a deployed build), `commitSha` (null for image apps), and `build`
 (`{id, commitMessage, runUrl}` of the build that produced it, else null). The [worker](worker.md) does the actual
 deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
+
+### Environment variables
+
+```bash
+curl -X PUT localhost:3001/api/v1/applications/$APP_ID/env \
+  -H 'content-type: application/json' -H 'origin: http://localhost:3000' \
+  -d '{"variables": [
+        {"name": "LOG_FORMAT", "secret": false, "value": "json"},
+        {"name": "DATABASE_URL", "secret": true, "value": "postgres://..."},
+        {"name": "API_KEY", "secret": true, "keep": true}
+      ]}'
+curl localhost:3001/api/v1/applications/$APP_ID/env
+```
+
+Both return `{ "variables": [{ "name", "secret", "value", "updatedAt" }] }`, sorted by name.
+`value` is always `null` for a secret: secrets are write-only.
+
+- `PUT` replaces the whole set: anything left out is removed. `{"secret": true, "keep": true}`
+  leaves a stored secret as it is, since the client never has its value. Only the project
+  owner can change variables; admins can read them.
+- Names match `[A-Z_][A-Z0-9_]*` (at most 128 characters); `KUBERNETES_*` and `MINIPAAS_*`
+  are reserved. At most 50 variables, 8 KiB per value, 64 KiB in total.
+- Saving doesn't deploy. Each deployment copies the variables as they are when it's queued,
+  so deploy after saving. A rollback (deploying an older image) uses the current variables.
+- Needs `ENV_ENCRYPTION_KEYS` ([env-vars.md](env-vars.md)); without it, both answer `503`.
 
 ### Logs
 
@@ -283,16 +312,17 @@ for a user's action and `null` when the platform acted:
 }
 ```
 
-| Action                                                         | Recorded by                         |
-| -------------------------------------------------------------- | ----------------------------------- |
-| `project.created`, `application.created`, `deployment.queued`  | API (your user)                     |
-| `project.deletion_requested`, `application.deletion_requested` | API (your user)                     |
-| `github.installation_linked`                                   | API (your user)                     |
-| `github.installation_removed`, `_suspended`, `_unsuspended`    | API, from a webhook (`actor: null`) |
-| `build.succeeded`, `build.failed`, `build.cancelled`           | API, from a webhook (`actor: null`) |
-| `deployment.ready`, `deployment.failed`                        | worker (`actor: null`)              |
-| `deployment.queued` for a build, `build.not_deployed`          | worker (`actor: null`)              |
-| `application.deleted`, `project.deleted`, `*.deletion_failed`  | worker (`actor: null`)              |
+| Action                                                          | Recorded by                         |
+| --------------------------------------------------------------- | ----------------------------------- |
+| `project.created`, `application.created`, `deployment.queued`   | API (your user)                     |
+| `application.env_updated` (`added`, `updated`, `removed` names) | API (your user)                     |
+| `project.deletion_requested`, `application.deletion_requested`  | API (your user)                     |
+| `github.installation_linked`                                    | API (your user)                     |
+| `github.installation_removed`, `_suspended`, `_unsuspended`     | API, from a webhook (`actor: null`) |
+| `build.succeeded`, `build.failed`, `build.cancelled`            | API, from a webhook (`actor: null`) |
+| `deployment.ready`, `deployment.failed`                         | worker (`actor: null`)              |
+| `deployment.queued` for a build, `build.not_deployed`           | worker (`actor: null`)              |
+| `application.deleted`, `project.deleted`, `*.deletion_failed`   | worker (`actor: null`)              |
 
 An event is written in the same transaction as the change it records, so a failed request
 leaves no event. Events are kept after their project or app is deleted, but can only be

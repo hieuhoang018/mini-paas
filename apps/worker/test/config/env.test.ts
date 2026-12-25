@@ -15,7 +15,18 @@ describe("loadConfig", () => {
       leaseMs: 30_000,
       rolloutTimeoutMs: 180_000,
       registryUrl: "https://ghcr.io",
+      envKeyring: null,
     });
+  });
+
+  it("reads ENV_ENCRYPTION_KEYS and refuses a bad one without echoing it", () => {
+    const key = Buffer.alloc(32, 7).toString("base64");
+    expect(
+      loadConfig({ ...base, ENV_ENCRYPTION_KEYS: `k1:${key}` }, id).envKeyring?.current.id,
+    ).toBe("k1");
+    expect(() => loadConfig({ ...base, ENV_ENCRYPTION_KEYS: "k1:dG9vc2hvcnQ=" }, id)).toThrow(
+      /^(?!.*dG9vc2hvcnQ).*ENV_ENCRYPTION_KEYS/,
+    );
   });
 
   it("reads REGISTRY_URL as an origin and rejects paths", () => {

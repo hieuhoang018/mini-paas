@@ -23,9 +23,12 @@ Run it next to the API (`pnpm --filter @minipaas/api dev`), queue a deployment (
 
 1. **Claim** the oldest due job and take a 30-second lease on it. Several workers can run
    at once. Each job goes to one of them (`FOR UPDATE SKIP LOCKED`).
-2. **Render** the Namespace, NetworkPolicy, Deployment, Service, and Ingress from the deployment's saved
-   settings (`packages/kubernetes`), and mark the deployment `APPLYING`.
-3. **Apply** them with Kubernetes server-side apply, namespace first, then the network policy. Applying the same
+2. **Render** the Namespace, NetworkPolicy, variables Secret, Deployment, Service, and
+   Ingress from the deployment's saved settings (`packages/kubernetes`), and mark the
+   deployment `APPLYING`. Secret variables are decrypted here, in memory
+   ([env-vars.md](env-vars.md)).
+3. **Apply** them with Kubernetes server-side apply, namespace first, then the network
+   policy and the Secret. Applying the same
    deployment twice changes nothing. The worker refuses to touch an existing object that
    MiniPaaS didn't create for that project and app.
 4. **Wait** for the rollout, checking every 2 seconds and renewing the lease each time.
@@ -83,7 +86,8 @@ keeps serving:
 
 ## What a deletion does
 
-- **App:** deletes its Ingress (so traffic stops first), Service, and Deployment, then the
+- **App:** deletes its Ingress (so traffic stops first), Service, Deployment, and variables
+  Secret, then the
   app's database record with its deployment history. Pods are cleaned up by Kubernetes
   right after.
 - **Project:** deletes the project's namespace, which takes everything left in it, then the
@@ -113,6 +117,7 @@ user (`actor: null`). See [api.md](api.md#audit-events).
 | `INSUFFICIENT_RESOURCES` | Not enough CPU or memory in the cluster to schedule the app      | no      |
 | `ROLLOUT_TIMEOUT`        | Never became ready: crashing, wrong port, or failing health path | no      |
 | `INGRESS_FAILURE`        | The cluster rejected the Ingress                                 | no      |
+| `SECRETS_UNAVAILABLE`    | A secret variable couldn't be decrypted (key missing or changed) | no      |
 | `K8S_UNAVAILABLE`        | Cluster unreachable or overloaded (or the worker lacks access)   | yes\*   |
 | `INTERNAL_ERROR`         | Anything unexpected                                              | yes     |
 
@@ -135,6 +140,7 @@ Read from the root `.env`:
 | `WORKER_ROLLOUT_TIMEOUT_MS` | `180000`          | Max wait for one rollout attempt               |
 | `WORKER_ID`                 | host-pid-rand     | Name recorded on claimed jobs                  |
 | `REGISTRY_URL`              | `https://ghcr.io` | Registry GitHub builds push to (same as API)   |
+| `ENV_ENCRYPTION_KEYS`       | (unset)           | Decrypts secret variables (same as API)        |
 | `LOG_LEVEL`                 | `info`            | Log level                                      |
 
 ## Current limits

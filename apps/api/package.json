@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "auth:claim-dev-data": "tsx --env-file-if-exists=../../.env src/cli/claim-dev-data.ts"
+    "auth:claim-dev-data": "tsx --env-file-if-exists=../../.env src/cli/claim-dev-data.ts",
+    "env:reencrypt": "tsx --env-file-if-exists=../../.env src/cli/reencrypt-env.ts"
   },
   "dependencies": {
     "@kubernetes/client-node": "^2.0.2",
@@ -18,6 +19,7 @@
     "@minipaas/db": "workspace:*",
     "@minipaas/github": "workspace:*",
     "@minipaas/kubernetes": "workspace:*",
+    "@minipaas/secrets": "workspace:*",
     "fastify": "^5.12.8",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"

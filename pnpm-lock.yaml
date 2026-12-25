@@ -227,6 +227,9 @@ importers:
       '@minipaas/kubernetes':
         specifier: workspace:*
         version: link:../../packages/kubernetes
+      '@minipaas/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
@@ -310,6 +313,9 @@ importers:
       '@minipaas/kubernetes':
         specifier: workspace:*
         version: link:../../packages/kubernetes
+      '@minipaas/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -367,6 +373,12 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+
+  packages/secrets:
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   tests/e2e:
     dependencies:

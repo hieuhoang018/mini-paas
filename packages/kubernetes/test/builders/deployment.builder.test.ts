@@ -54,6 +54,8 @@ describe("buildDeployment", () => {
     expect(podSpec?.hostPID).toBeUndefined();
     expect(podSpec?.hostIPC).toBeUndefined();
     expect(podSpec?.volumes).toBeUndefined();
+    expect(container?.envFrom).toEqual([{ secretRef: { name: "app-7c9e66797425-env" } }]);
+    expect(container?.env).toBeUndefined();
     expect(podSpec?.hostNetwork).toBeUndefined();
     expect(podSpec?.volumes).toBeUndefined();
   });

@@ -1,3 +1,5 @@
+import { encryptSecret, parseKeyring, type Keyring } from "@minipaas/secrets";
+import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createDeploymentProcessor } from "../../src/services/deployment-processor.service.js";
 import type { DeploymentContext } from "../../src/types/deployment.types.js";
@@ -23,6 +25,7 @@ function setup(
   options: {
     context?: DeploymentContext | null;
     observations?: RolloutObservation[];
+    envKeyring?: Keyring | null;
   } = {},
 ) {
   const jobs = new FakeJobRepository();
@@ -42,6 +45,7 @@ function setup(
     rolloutPollIntervalMs: 2_000,
     now: clock.now,
     sleep: clock.sleep,
+    envKeyring: options.envKeyring ?? null,
   });
   const run = (job: DeployJob = makeJob(), signal = new AbortController().signal) =>
     processor.process(job, signal);
@@ -128,6 +132,38 @@ describe("deployment processor", () => {
     expect(await t.run()).toBe("failed");
     expect(t.deployments.failure?.code).toBe("INVALID_SPEC");
     expect(t.gateway.applied).toHaveLength(0);
+  });
+
+  it("decrypts secret variables into the app's Secret", async () => {
+    const keyring = parseKeyring(`k1:${randomBytes(32).toString("base64")}`);
+    const ctx = makeContext();
+    const encrypted = encryptSecret(keyring, `${ctx.applicationId}/TOKEN`, "s3cret");
+    const t = setup({
+      envKeyring: keyring,
+      context: {
+        ...ctx,
+        envVars: [
+          { name: "MODE", value: "prod" },
+          { name: "TOKEN", encryptedValue: encrypted },
+        ],
+      },
+    });
+
+    expect(await t.run()).toBe("ready");
+    const data = t.gateway.applied[0]?.envSecret.data ?? {};
+    expect(Buffer.from(data.TOKEN!, "base64").toString()).toBe("s3cret");
+    expect(Buffer.from(data.MODE!, "base64").toString()).toBe("prod");
+  });
+
+  it("fails with SECRETS_UNAVAILABLE, untouched cluster, when a secret can't be decrypted", async () => {
+    const ctx = makeContext({ envVars: [{ name: "TOKEN", encryptedValue: "v1:k1:AAAA:BBBB" }] });
+    for (const envKeyring of [null, parseKeyring(`k2:${randomBytes(32).toString("base64")}`)]) {
+      const t = setup({ context: ctx, envKeyring });
+      expect(await t.run()).toBe("failed");
+      expect(t.deployments.failure?.code).toBe("SECRETS_UNAVAILABLE");
+      expect(t.gateway.applied).toHaveLength(0);
+      expect(t.jobs.events.some((e) => e.type === "retry")).toBe(false);
+    }
   });
 
   it("skips a deployment that already finished (duplicate delivery)", async () => {

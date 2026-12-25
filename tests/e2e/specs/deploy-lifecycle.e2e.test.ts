@@ -1,9 +1,12 @@
 import { randomBytes } from "node:crypto";
+import { envSecretName, workloadName } from "@minipaas/kubernetes";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { ApplicationView, DeploymentView, ProjectView } from "../helpers/api-client.js";
 import {
   deleteProjectNamespace,
+  deploymentEnvFrom,
   dryRunPrivilegedPod,
+  envSecretValues,
   namespacePhase,
   networkPolicies,
   remainingRoutes,
@@ -16,6 +19,9 @@ const FIRST_IMAGE = "nginx:1.28-alpine";
 const SECOND_IMAGE = "nginx:1.29-alpine";
 /** Valid reference that no registry serves. */
 const MISSING_IMAGE = "ghcr.io/minipaas-e2e/does-not-exist:1.0.0";
+
+/** Random per run; must reach the pod and never come back from the API. */
+const SECRET_VALUE = `e2e-${randomBytes(8).toString("hex")}`;
 
 const FINISHED = new Set(["READY", "FAILED", "CANCELLED"]);
 
@@ -120,6 +126,18 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     expect((await platform.api.getApplication(app.id)).status).toBe("RUNNING");
   });
 
+  it("saves environment variables without returning the secret", async () => {
+    const { variables } = await platform.api.putEnv(app.id, [
+      { name: "GREETING", secret: false, value: "hello" },
+      { name: "API_TOKEN", secret: true, value: SECRET_VALUE },
+    ]);
+    expect(variables).toEqual([
+      { name: "API_TOKEN", secret: true, value: null, updatedAt: expect.any(String) },
+      { name: "GREETING", secret: false, value: "hello", updatedAt: expect.any(String) },
+    ]);
+    expect(JSON.stringify(variables)).not.toContain(SECRET_VALUE);
+  });
+
   it("rolls out a new version on redeploy", async () => {
     const { deploymentId } = await platform.api.deploy(app.id, { image: SECOND_IMAGE });
 
@@ -130,12 +148,22 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     expect(res.headers.server).toMatch(/^nginx\/1\.29/);
   });
 
+  it("passes the variables to the app through its Secret", async () => {
+    const secretName = envSecretName(app.id);
+    expect(await deploymentEnvFrom(project!.namespace, workloadName(app.id))).toEqual([secretName]);
+    expect(await envSecretValues(project!.namespace, secretName)).toEqual({
+      API_TOKEN: SECRET_VALUE,
+      GREETING: "hello",
+    });
+  });
+
   it("records the app's history in the audit trail", async () => {
     const { items } = await platform.api.getApplicationEvents(app.id);
-    // Newest first: three deploys (user) and their outcomes (worker), then creation.
+    // Newest first: three deploys (user) and their outcomes (worker), the variables, creation.
     expect(items.map((e) => e.action)).toEqual([
       "deployment.ready",
       "deployment.queued",
+      "application.env_updated",
       "deployment.failed",
       "deployment.queued",
       "deployment.ready",

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createPrismaClient } from "@minipaas/db";
 import { resetDatabase, testDatabaseUrl } from "@minipaas/db/testing";
 import { createApiClient } from "./api-client.js";
@@ -28,6 +29,8 @@ export async function startPlatform(options: PlatformOptions = {}): Promise<Plat
     await prisma.$disconnect();
   }
 
+  // A throwaway key per run, shared by the API (encrypts) and the worker (decrypts).
+  const envKeys = `e2e:${randomBytes(32).toString("base64")}`;
   const apiProcess = startProcess("api", "apps/api/dist/server.js", {
     DATABASE_URL: databaseUrl,
     API_HOST: "127.0.0.1",
@@ -37,6 +40,7 @@ export async function startPlatform(options: PlatformOptions = {}): Promise<Plat
     DEV_ADMIN_EMAIL: "e2e@localhost",
     KUBE_CONTEXT: E2E.kubeContext,
     LOG_LEVEL: "warn",
+    ENV_ENCRYPTION_KEYS: envKeys,
     ...options.apiEnv,
   });
   const workerProcess = startProcess("worker", "apps/worker/dist/main.js", {
@@ -44,6 +48,7 @@ export async function startPlatform(options: PlatformOptions = {}): Promise<Plat
     KUBE_CONTEXT: E2E.kubeContext,
     WORKER_POLL_INTERVAL_MS: "500",
     LOG_LEVEL: "info",
+    ENV_ENCRYPTION_KEYS: envKeys,
     ...options.workerEnv,
   });
   const processes = [apiProcess, workerProcess];

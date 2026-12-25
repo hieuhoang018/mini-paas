@@ -1,3 +1,4 @@
+import type { Keyring } from "@minipaas/secrets";
 import { createPrismaClient, type PrismaClient } from "@minipaas/db";
 import { resetDatabase, testDatabaseUrl } from "@minipaas/db/testing";
 import type { FastifyInstance, InjectOptions } from "fastify";
@@ -23,6 +24,7 @@ export function useIntegrationApp(
     cluster?: ClusterReader;
     github?: GithubIntegration;
     githubUsers?: Pick<GithubOAuthClient, "findUserByLogin">;
+    envKeyring?: Keyring | null;
   } = {},
 ) {
   const prisma: PrismaClient = createPrismaClient({ connectionString: testDatabaseUrl() });
@@ -30,7 +32,12 @@ export function useIntegrationApp(
     api: {
       services: createServices(
         prisma,
-        { appDomain: "localhost", appPublicPort: 8080, registryUrl: "https://ghcr.io" },
+        {
+          appDomain: "localhost",
+          appPublicPort: 8080,
+          registryUrl: "https://ghcr.io",
+          envKeyring: options.envKeyring ?? null,
+        },
         options.cluster,
         options.github ?? null,
         options.githubUsers ?? null,

@@ -42,6 +42,8 @@ enum DeploymentErrorCode {
   ROLLOUT_TIMEOUT
   K8S_UNAVAILABLE
   INGRESS_FAILURE
+  /// A secret variable couldn't be decrypted (key missing, unknown, or value modified).
+  SECRETS_UNAVAILABLE
   INTERNAL_ERROR
 }
 

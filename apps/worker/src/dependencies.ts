@@ -30,6 +30,7 @@ export function createWorker(
     leaseMs: config.leaseMs,
     rolloutTimeoutMs: config.rolloutTimeoutMs,
     rolloutPollIntervalMs: ROLLOUT_POLL_INTERVAL_MS,
+    envKeyring: config.envKeyring,
   });
   const build = createBuildDeployProcessor({
     jobs,

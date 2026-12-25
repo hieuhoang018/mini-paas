@@ -13,3 +13,8 @@ export function projectNamespaceName(projectId: string): string {
 export function workloadName(applicationId: string): string {
   return `${WORKLOAD_PREFIX}${shortId(applicationId, SHORT_ID_LENGTH)}`;
 }
+
+/** The Secret holding an application's environment variables. */
+export function envSecretName(applicationId: string): string {
+  return `${workloadName(applicationId)}-env`;
+}

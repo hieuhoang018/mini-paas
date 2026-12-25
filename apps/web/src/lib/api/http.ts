@@ -27,7 +27,7 @@ async function sessionHeaders(): Promise<Record<string, string>> {
 export const SIGN_IN_PATH = "/sign-in";
 
 export interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
   signal?: AbortSignal;
