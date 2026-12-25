@@ -23,9 +23,9 @@ Run it next to the API (`pnpm --filter @minipaas/api dev`), queue a deployment (
 
 1. **Claim** the oldest due job and take a 30-second lease on it. Several workers can run
    at once. Each job goes to one of them (`FOR UPDATE SKIP LOCKED`).
-2. **Render** the Namespace, Deployment, Service, and Ingress from the deployment's saved
+2. **Render** the Namespace, NetworkPolicy, Deployment, Service, and Ingress from the deployment's saved
    settings (`packages/kubernetes`), and mark the deployment `APPLYING`.
-3. **Apply** them with Kubernetes server-side apply, namespace first. Applying the same
+3. **Apply** them with Kubernetes server-side apply, namespace first, then the network policy. Applying the same
    deployment twice changes nothing. The worker refuses to touch an existing object that
    MiniPaaS didn't create for that project and app.
 4. **Wait** for the rollout, checking every 2 seconds and renewing the lease each time.
@@ -36,6 +36,20 @@ Run it next to the API (`pnpm --filter @minipaas/api dev`), queue a deployment (
 A failed update never takes down the previous revision: the old pod keeps serving until
 a new one is ready. In that case the app stays `RUNNING` and the failed deployment shows in
 its history.
+
+## Workload security
+
+Every project namespace and app gets the same settings (`packages/kubernetes`):
+
+- **Pod Security Admission:** `enforce=baseline`, `warn` and `audit=restricted`. The cluster
+  refuses privileged pods, host networking/PID/IPC, `hostPath` volumes, and host ports.
+- **Containers:** no service account token, seccomp `RuntimeDefault`, no privilege
+  escalation, all Linux capabilities dropped except `NET_BIND_SERVICE`, `CHOWN`, `SETUID`, and
+  `SETGID` (root images such as `nginx:alpine` need the last three to start).
+- **Network:** a `minipaas-ingress` NetworkPolicy lets traffic in only from apps in the same
+  project and from Traefik. Other projects can't reach the app. Outbound traffic is open.
+
+Namespaces created before these settings get them on their next deploy.
 
 ## What a build deploy does
 

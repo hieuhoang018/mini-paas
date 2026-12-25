@@ -4,6 +4,7 @@ import { assertValidAppSpec } from "../validation/app-spec.validation.js";
 import { buildDeployment } from "./deployment.builder.js";
 import { buildIngress } from "./ingress.builder.js";
 import { buildNamespace } from "./namespace.builder.js";
+import { buildNetworkPolicy } from "./network-policy.builder.js";
 import { buildService } from "./service.builder.js";
 
 /** Validates the spec and renders every object MiniPaaS owns for the application. */
@@ -11,6 +12,7 @@ export function buildAppResources(spec: AppWorkloadSpec, options: BuildOptions =
   assertValidAppSpec(spec);
   return {
     namespace: buildNamespace(spec.namespace, spec.projectId),
+    networkPolicy: buildNetworkPolicy(spec.namespace, spec.projectId, options),
     deployment: buildDeployment(spec),
     service: buildService(spec),
     ingress: buildIngress(spec, options),

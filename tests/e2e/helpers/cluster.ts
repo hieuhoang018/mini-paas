@@ -1,4 +1,4 @@
-import { CoreV1Api, NetworkingV1Api } from "@kubernetes/client-node";
+import { CoreV1Api, NetworkingV1Api, type V1NetworkPolicy } from "@kubernetes/client-node";
 import { LABEL_MANAGED_BY, LABEL_PROJECT_ID, MANAGED_BY_VALUE } from "@minipaas/kubernetes";
 import { httpStatusCode, loadKubeConfig } from "@minipaas/kubernetes/client";
 import { E2E } from "./e2e-env.js";
@@ -52,5 +52,38 @@ export async function deleteProjectNamespace(namespace: string, projectId: strin
   } catch (err) {
     // Already terminating or gone (e.g. the test's own delete step succeeded).
     if (httpStatusCode(err) !== 404 && httpStatusCode(err) !== 409) throw err;
+  }
+}
+
+/** The NetworkPolicies in a namespace, as the API server stored them. */
+export async function networkPolicies(namespace: string): Promise<V1NetworkPolicy[]> {
+  const kc = loadKubeConfig(E2E.kubeContext);
+  const list = await kc.makeApiClient(NetworkingV1Api).listNamespacedNetworkPolicy({ namespace });
+  return list.items;
+}
+
+/**
+ * Asks the API server to admit a privileged pod as a server-side dry run, so nothing is ever
+ * created. Returns the HTTP status (403 when Pod Security Admission rejects it) and message.
+ */
+export async function dryRunPrivilegedPod(
+  namespace: string,
+): Promise<{ status: number; message: string }> {
+  try {
+    await coreApi().createNamespacedPod({
+      namespace,
+      dryRun: "All",
+      body: {
+        metadata: { name: "e2e-privileged", labels: { [LABEL_MANAGED_BY]: MANAGED_BY_VALUE } },
+        spec: {
+          containers: [
+            { name: "app", image: "nginx:1.29-alpine", securityContext: { privileged: true } },
+          ],
+        },
+      },
+    });
+    return { status: 201, message: "" };
+  } catch (err) {
+    return { status: httpStatusCode(err) ?? 0, message: String((err as Error).message ?? err) };
   }
 }

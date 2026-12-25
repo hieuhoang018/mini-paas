@@ -45,6 +45,15 @@ describe("buildDeployment", () => {
     expect(podSpec?.enableServiceLinks).toBe(false);
     expect(podSpec?.securityContext?.seccompProfile?.type).toBe("RuntimeDefault");
     expect(container?.securityContext?.allowPrivilegeEscalation).toBe(false);
+    expect(container?.securityContext?.capabilities).toEqual({
+      drop: ["ALL"],
+      add: ["NET_BIND_SERVICE", "CHOWN", "SETUID", "SETGID"],
+    });
+    expect(container?.securityContext?.privileged).toBeUndefined();
+    expect(podSpec?.hostNetwork).toBeUndefined();
+    expect(podSpec?.hostPID).toBeUndefined();
+    expect(podSpec?.hostIPC).toBeUndefined();
+    expect(podSpec?.volumes).toBeUndefined();
     expect(podSpec?.hostNetwork).toBeUndefined();
     expect(podSpec?.volumes).toBeUndefined();
   });

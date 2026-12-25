@@ -1,7 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { ApplicationView, DeploymentView, ProjectView } from "../helpers/api-client.js";
-import { deleteProjectNamespace, namespacePhase, remainingRoutes } from "../helpers/cluster.js";
+import {
+  deleteProjectNamespace,
+  dryRunPrivilegedPod,
+  namespacePhase,
+  networkPolicies,
+  remainingRoutes,
+} from "../helpers/cluster.js";
 import { getViaIngress } from "../helpers/ingress-http.js";
 import { type Platform, startPlatform } from "../helpers/platform.js";
 import { pollUntil } from "../helpers/poll.js";
@@ -80,6 +86,16 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     const runtime = await platform.api.getRuntime(app.id);
     expect(runtime).toMatchObject({ desiredReplicas: 1, readyReplicas: 1 });
     expect(runtime.pods[0]).toMatchObject({ ready: true, reason: null });
+  });
+
+  it("applies workload policies to the project namespace", async () => {
+    const policies = await networkPolicies(project!.namespace);
+    expect(policies.map((p) => p.metadata?.name)).toEqual(["minipaas-ingress"]);
+    // An ingress rule without sources would allow everything, so check they reached the server.
+    expect(policies[0]?.spec?.ingress?.[0]?._from).toHaveLength(2);
+    const rejected = await dryRunPrivilegedPod(project!.namespace);
+    expect(rejected.status).toBe(403);
+    expect(rejected.message).toContain("PodSecurity");
   });
 
   it("returns the app's logs, including the request just made", async () => {

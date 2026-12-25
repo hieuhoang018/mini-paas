@@ -19,4 +19,8 @@ export interface AppWorkloadSpec {
 
 export interface BuildOptions {
   ingressClassName?: string;
+  /** Namespace of the ingress controller pods allowed into project namespaces. */
+  ingressNamespace?: string;
+  /** Labels selecting the ingress controller pods in `ingressNamespace`. */
+  ingressPodLabels?: Record<string, string>;
 }

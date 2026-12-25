@@ -35,6 +35,10 @@ spec:
               containerPort: 80
           securityContext:
             allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              # nginx starts as root and needs these to switch to its worker user.
+              add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
           resources:
             # Requests == limits, matching what packages/kubernetes generates.
             requests:

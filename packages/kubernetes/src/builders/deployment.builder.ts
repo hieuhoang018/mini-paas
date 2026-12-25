@@ -1,5 +1,6 @@
 import type { V1Deployment } from "@kubernetes/client-node";
 import {
+  ADDED_CAPABILITIES,
   CONTAINER_NAME,
   PORT_NAME,
   PROGRESS_DEADLINE_SECONDS,
@@ -50,7 +51,10 @@ export function buildDeployment(spec: AppWorkloadSpec): V1Deployment {
               name: CONTAINER_NAME,
               image: spec.image,
               ports: [{ name: PORT_NAME, containerPort: spec.containerPort }],
-              securityContext: { allowPrivilegeEscalation: false },
+              securityContext: {
+                allowPrivilegeEscalation: false,
+                capabilities: { drop: ["ALL"], add: [...ADDED_CAPABILITIES] },
+              },
               resources: { requests: resources, limits: resources },
               readinessProbe: buildReadinessProbe(spec.healthCheckPath),
               livenessProbe: buildLivenessProbe(spec.healthCheckPath),
