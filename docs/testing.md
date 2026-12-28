@@ -1,10 +1,10 @@
 # Testing
 
-| Layer       | Command                 | Needs                           | What it covers                                                                                    |
-| ----------- | ----------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Unit        | `pnpm test`             | nothing                         | Validation, manifest builders, services (with fakes), rollout logic, dashboard components (jsdom) |
-| Integration | `pnpm test:integration` | `pnpm db:up`                    | Prisma schema, API routes, worker job claiming against a real DB                                  |
-| End-to-end  | `pnpm test:e2e`         | `pnpm db:up`, `pnpm cluster:up` | The whole platform on the local cluster, including GitHub builds (with a fake GitHub)             |
+| Layer       | Command                 | Needs                           | What it covers                                                                                                               |
+| ----------- | ----------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | `pnpm test`             | nothing                         | Validation, manifest builders, services (with fakes), rollout logic, dashboard components (jsdom), backup commands           |
+| Integration | `pnpm test:integration` | `pnpm db:up`                    | Prisma schema, API routes, worker job claiming against a real DB                                                             |
+| End-to-end  | `pnpm test:e2e`         | `pnpm db:up`, `pnpm cluster:up` | The whole platform on the local cluster, including GitHub builds and sign-in (with a fake GitHub), backups, and access rules |
 
 `pnpm check` runs formatting, lint, typecheck, and unit tests. Integration and end-to-end
 tests use the separate `minipaas_test` database and empty it first, so they never touch
@@ -23,7 +23,8 @@ your dev data.
 4. Check live runtime status (1 of 1 pods ready), then read the app's logs through the
    API and find the access-log line of that request.
 5. Check the workload policies: the project namespace has its `minipaas-ingress`
-   NetworkPolicy, a privileged pod is refused (server-side dry run, nothing is created), and
+   NetworkPolicy, privileged, host-network, and host-path pods are refused (server-side dry
+   runs, nothing is created), and
    its `minipaas-quota` ResourceQuota (counting the app) and `minipaas-limits` LimitRange
    are in place.
 6. Deploy with more CPU than the project quota leaves room for (expect
@@ -85,6 +86,36 @@ Steps:
 
 Not covered here: a private package (`IMAGE_NOT_PUBLIC`; the local registry has no auth, unit
 tests cover it) and a real run on GitHub, which is a manual check ([github.md](github.md#check-it-end-to-end)).
+
+### Sign-in and access
+
+`specs/access.e2e.test.ts` runs the API with `AUTH_MODE=github` against a fake GitHub
+(`helpers/fake-github-oauth.ts`: authorize, code exchange with PKCE, user lookup, token
+revocation, public profiles). Steps:
+
+1. Without a session, the API answers 401.
+2. An uninvited GitHub user is sent back to `/sign-in?error=not_invited`, gets no session,
+   and their GitHub token is revoked.
+3. The bootstrap admin signs in; the token is revoked, `/me` says `ADMIN`.
+4. Changes without the dashboard's `Origin`, or with another site's, get
+   `403 ORIGIN_REJECTED`.
+5. The admin invites a developer, who signs in as `DEVELOPER`.
+6. The developer gets 404 for the admin's project and app (read, deploy, variables, logs,
+   delete) and 403 for admin pages and for everyone's projects.
+7. The admin sees the developer's project but gets `403 NOT_OWNER` deploying or adding apps.
+8. Disabling the developer ends their session and refuses their next sign-in.
+9. The admin deletes both projects, then signs out; the session no longer works.
+
+### Operations
+
+`specs/operations.e2e.test.ts` runs the [runbooks](runbooks/README.md)' scenarios:
+
+1. Back up the test database with the built `db:backup`, restore it into a scratch
+   database, read the app's secret back with the run's key (another key can't), and check
+   a restore into an existing database is refused. The scratch database is dropped at the
+   end.
+2. Stop the worker, queue a deploy, check it stays `QUEUED` and the Overview counts it, then
+   start a worker and check it becomes `READY`.
 
 Each run uses a random app name (`e2e-xxxxxx`) and removes everything through the API in
 its last steps. As a fallback (e.g. when a step fails), it also deletes its own namespace,

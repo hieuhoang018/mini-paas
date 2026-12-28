@@ -5,7 +5,7 @@ import type { ApplicationView, DeploymentView, ProjectView } from "../helpers/ap
 import {
   deleteProjectNamespace,
   deploymentEnvFrom,
-  dryRunPrivilegedPod,
+  dryRunUnsafePod,
   envSecretValues,
   namespacePhase,
   networkPolicies,
@@ -121,9 +121,11 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     expect(policies.map((p) => p.metadata?.name)).toEqual(["minipaas-ingress"]);
     // An ingress rule without sources would allow everything, so check they reached the server.
     expect(policies[0]?.spec?.ingress?.[0]?._from).toHaveLength(2);
-    const rejected = await dryRunPrivilegedPod(project!.namespace);
-    expect(rejected.status).toBe(403);
-    expect(rejected.message).toContain("PodSecurity");
+    for (const kind of ["privileged", "hostNetwork", "hostPath"] as const) {
+      const rejected = await dryRunUnsafePod(project!.namespace, kind);
+      expect(rejected, kind).toMatchObject({ status: 403 });
+      expect(rejected.message, kind).toContain("PodSecurity");
+    }
 
     const { quotas, limitRanges } = await quotaObjects(project!.namespace);
     expect(quotas.map((q) => q.metadata?.name)).toEqual(["minipaas-quota"]);

@@ -4,6 +4,7 @@ import {
   NetworkingV1Api,
   type V1LimitRange,
   type V1NetworkPolicy,
+  type V1PodSpec,
   type V1ResourceQuota,
 } from "@kubernetes/client-node";
 import { LABEL_MANAGED_BY, LABEL_PROJECT_ID, MANAGED_BY_VALUE } from "@minipaas/kubernetes";
@@ -80,24 +81,41 @@ export async function quotaObjects(
   return { quotas: quotas.items, limitRanges: limitRanges.items };
 }
 
+/** Pod specs Pod Security Admission's `baseline` level must refuse. */
+export type UnsafePodKind = "privileged" | "hostNetwork" | "hostPath";
+
+const IMAGE = "nginx:1.29-alpine";
+const UNSAFE_SPECS: Record<UnsafePodKind, V1PodSpec> = {
+  privileged: {
+    containers: [{ name: "app", image: IMAGE, securityContext: { privileged: true } }],
+  },
+  hostNetwork: { hostNetwork: true, containers: [{ name: "app", image: IMAGE }] },
+  hostPath: {
+    containers: [
+      { name: "app", image: IMAGE, volumeMounts: [{ name: "host", mountPath: "/host" }] },
+    ],
+    volumes: [{ name: "host", hostPath: { path: "/" } }],
+  },
+};
+
 /**
- * Asks the API server to admit a privileged pod as a server-side dry run, so nothing is ever
+ * Asks the API server to admit an unsafe pod as a server-side dry run, so nothing is ever
  * created. Returns the HTTP status (403 when Pod Security Admission rejects it) and message.
  */
-export async function dryRunPrivilegedPod(
+export async function dryRunUnsafePod(
   namespace: string,
+  kind: UnsafePodKind,
 ): Promise<{ status: number; message: string }> {
   try {
     await coreApi().createNamespacedPod({
       namespace,
       dryRun: "All",
       body: {
-        metadata: { name: "e2e-privileged", labels: { [LABEL_MANAGED_BY]: MANAGED_BY_VALUE } },
-        spec: {
-          containers: [
-            { name: "app", image: "nginx:1.29-alpine", securityContext: { privileged: true } },
-          ],
+        metadata: {
+          name: `e2e-${kind.toLowerCase()}`,
+          labels: { [LABEL_MANAGED_BY]: MANAGED_BY_VALUE },
         },
+        spec: UNSAFE_SPECS[kind],
       },
     });
     return { status: 201, message: "" };
