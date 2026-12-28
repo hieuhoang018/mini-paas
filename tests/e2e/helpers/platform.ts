@@ -50,6 +50,7 @@ export async function startPlatform(options: PlatformOptions = {}): Promise<Plat
     DATABASE_URL: databaseUrl,
     KUBE_CONTEXT: E2E.kubeContext,
     WORKER_POLL_INTERVAL_MS: "500",
+    WORKER_HEALTH_PORT: String(E2E.workerHealthPort),
     LOG_LEVEL: "info",
     ENV_ENCRYPTION_KEYS: envKeys,
     ...quota,

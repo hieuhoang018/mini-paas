@@ -57,4 +57,13 @@ describe("Sidebar", () => {
     renderWithShell(<Sidebar me={{ ...github, role: "DEVELOPER" }} />);
     expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
   });
+
+  it("adds Overview for admins only", () => {
+    pathname = "/admin";
+    const { unmount } = renderWithShell(<Sidebar me={me} />);
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    unmount();
+    renderWithShell(<Sidebar me={{ ...me, role: "DEVELOPER" }} />);
+    expect(screen.queryByRole("link", { name: "Overview" })).toBeNull();
+  });
 });

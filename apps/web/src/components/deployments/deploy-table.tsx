@@ -10,7 +10,7 @@ import { shortImage } from "@/lib/format/commits";
 import { shortDeploymentId } from "@/lib/format/ids";
 import { triggerLabel } from "@/lib/format/source";
 import { deploymentStatus, isActiveDeployment } from "@/lib/format/status";
-import { duration } from "@/lib/format/time";
+import { formatDurationMs } from "@/lib/format/time";
 import { EmptyState } from "../ui/empty-state";
 import { ErrorNotice } from "../ui/error-notice";
 import { RelativeTime } from "../ui/relative-time";
@@ -163,7 +163,7 @@ export function DeployTable({ applicationId, firstPage, locked }: Props) {
                   </td>
                   <td className="muted small">{triggerLabel(d)}</td>
                   <td className="mono muted">
-                    {d.startedAt && d.finishedAt ? duration(d.startedAt, d.finishedAt) : "—"}
+                    {d.durationMs !== null ? formatDurationMs(d.durationMs) : "—"}
                   </td>
                   <td className="mono muted" style={{ whiteSpace: "nowrap" }}>
                     <RelativeTime iso={d.createdAt} />

@@ -17,7 +17,20 @@ describe("loadConfig", () => {
       registryUrl: "https://ghcr.io",
       envKeyring: null,
       projectQuota: { cpuMillicores: 4000, memoryMiB: 8192, pods: 20 },
+      healthHost: "127.0.0.1",
+      healthPort: 3002,
     });
+  });
+
+  it("reads the health endpoint address and refuses a bad port", () => {
+    const config = loadConfig(
+      { ...base, WORKER_HEALTH_HOST: "0.0.0.0", WORKER_HEALTH_PORT: "9102" },
+      id,
+    );
+    expect([config.healthHost, config.healthPort]).toEqual(["0.0.0.0", 9102]);
+    expect(() => loadConfig({ ...base, WORKER_HEALTH_PORT: "70000" }, id)).toThrow(
+      /WORKER_HEALTH_PORT/,
+    );
   });
 
   it("reads PROJECT_QUOTA_* and refuses non-positive values", () => {

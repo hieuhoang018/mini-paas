@@ -134,6 +134,13 @@ describe("dashboard (next start + API + worker + k3d)", () => {
     expect(html).toContain("The server has no GitHub App configured.");
   });
 
+  it("renders the admin overview for the dev admin", async () => {
+    const { status, html } = await dashboard!.page("/admin");
+    expect(status).toBe(200);
+    expect(html).toContain("Finished deployments per day");
+    expect(html).toContain("Cluster and workers");
+  });
+
   it("answers 404 with the not-found page for an unknown app", async () => {
     const { status, html } = await dashboard!.page(`/apps/${randomUUID()}`);
     expect(status).toBe(404);

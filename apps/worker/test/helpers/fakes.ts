@@ -145,7 +145,13 @@ export class FakeGateway implements KubernetesGateway {
   observeError: unknown;
   deleteError: unknown;
 
+  pingError: unknown;
+
   constructor(private readonly observations: RolloutObservation[] = []) {}
+
+  async ping(): Promise<void> {
+    if (this.pingError) throw this.pingError;
+  }
 
   async apply(resources: AppResources): Promise<void> {
     if (this.applyError) throw this.applyError;

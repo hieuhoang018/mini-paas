@@ -1,7 +1,7 @@
 "use client";
 
 import type { MeDto } from "@minipaas/contracts";
-import { Folder, GitBranch, Users, X } from "lucide-react";
+import { Folder, Gauge, GitBranch, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
@@ -69,6 +69,16 @@ export function Sidebar({ me }: SidebarProps) {
             <GitBranch size={16} aria-hidden="true" />
             GitHub
           </Link>
+          {me?.role === "ADMIN" && (
+            <Link
+              href="/admin"
+              className={styles.item}
+              aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+            >
+              <Gauge size={16} aria-hidden="true" />
+              Overview
+            </Link>
+          )}
           {me?.role === "ADMIN" && (
             <Link
               href="/users"

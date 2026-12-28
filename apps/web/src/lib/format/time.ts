@@ -21,7 +21,12 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
 
 /** "4.2s", "1m 05s". */
 export function duration(fromIso: string, toIso: string): string {
-  const ms = Math.max(0, new Date(toIso).getTime() - new Date(fromIso).getTime());
+  return formatDurationMs(new Date(toIso).getTime() - new Date(fromIso).getTime());
+}
+
+/** "4.2s", "34s", "1m 05s". */
+export function formatDurationMs(value: number): string {
+  const ms = Math.max(0, value);
   if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
   const minutes = Math.floor(ms / 60_000);
   const seconds = Math.round((ms % 60_000) / 1000);

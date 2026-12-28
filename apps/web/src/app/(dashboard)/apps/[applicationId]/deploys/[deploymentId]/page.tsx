@@ -19,7 +19,7 @@ import { digestOf, shortImage, shortSha } from "@/lib/format/commits";
 import { shortDeploymentId } from "@/lib/format/ids";
 import { formatResources } from "@/lib/format/resources";
 import { deploymentStatus, isActiveDeployment } from "@/lib/format/status";
-import { duration } from "@/lib/format/time";
+import { formatDurationMs } from "@/lib/format/time";
 
 interface Props {
   params: Promise<{ applicationId: string; deploymentId: string }>;
@@ -91,8 +91,8 @@ export default async function DeploymentPage({ params }: Props) {
           <div>
             <dt>Duration</dt>
             <dd className="mono">
-              {deployment.startedAt && deployment.finishedAt
-                ? duration(deployment.startedAt, deployment.finishedAt)
+              {deployment.durationMs !== null
+                ? formatDurationMs(deployment.durationMs)
                 : active
                   ? "In progress"
                   : "—"}

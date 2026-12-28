@@ -3,6 +3,8 @@ import type { RolloutObservation } from "./rollout.types.js";
 
 /** Cluster access the worker needs. The real one wraps @kubernetes/client-node; tests use a fake. */
 export interface KubernetesGateway {
+  /** Resolves when the Kubernetes API answers (reads its version). */
+  ping(): Promise<void>;
   /** Server-side applies every object (namespace first). Idempotent. */
   apply(resources: AppResources): Promise<void>;
   observeRollout(

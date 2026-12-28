@@ -5,7 +5,7 @@ import { repositoryUrl, shortImage } from "@/lib/format/commits";
 import { shortDeploymentId } from "@/lib/format/ids";
 import { formatResources } from "@/lib/format/resources";
 import { deploymentStatus } from "@/lib/format/status";
-import { duration } from "@/lib/format/time";
+import { formatDurationMs } from "@/lib/format/time";
 import { CommitLine } from "../deployments/commit-line";
 import { RelativeTime } from "../ui/relative-time";
 import { StatusBadge } from "../ui/status-badge";
@@ -76,9 +76,7 @@ export function LatestDeploymentCard({
         <div>
           <dt>Duration</dt>
           <dd className="mono">
-            {deployment.startedAt && deployment.finishedAt
-              ? duration(deployment.startedAt, deployment.finishedAt)
-              : "—"}
+            {deployment.durationMs !== null ? formatDurationMs(deployment.durationMs) : "—"}
           </dd>
         </div>
         <div>

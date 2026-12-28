@@ -20,4 +20,7 @@ export interface WorkerConfig {
   envKeyring: Keyring | null;
   /** Per-project namespace quota (PROJECT_QUOTA_*); also used to check GitHub build deploys. */
   projectQuota: ProjectQuota;
+  /** Where /health/live and /health/ready listen (WORKER_HEALTH_HOST, WORKER_HEALTH_PORT). */
+  healthHost: string;
+  healthPort: number;
 }

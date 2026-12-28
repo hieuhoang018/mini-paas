@@ -27,6 +27,7 @@ export function makeDeployment(overrides: Partial<DeploymentDto> = {}): Deployme
     createdAt: "2026-11-28T10:00:00.000Z",
     startedAt: "2026-11-28T10:00:01.000Z",
     finishedAt: "2026-11-28T10:00:05.200Z",
+    durationMs: 5_200,
     ...overrides,
   };
 }

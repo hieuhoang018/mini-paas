@@ -11,6 +11,7 @@ import { deploymentRoutes } from "./deployment.routes.js";
 import { envVarRoutes } from "./env-var.routes.js";
 import { githubRoutes } from "./github.routes.js";
 import { logRoutes } from "./log.routes.js";
+import { adminRoutes } from "./admin.routes.js";
 import { meRoutes } from "./me.routes.js";
 import { projectRoutes } from "./project.routes.js";
 import { runtimeRoutes } from "./runtime.routes.js";
@@ -30,6 +31,7 @@ export const apiV1Routes: FastifyPluginAsync<ApiV1Options> = async (
   await app.register(async (authenticated) => {
     registerCurrentUser(authenticated, resolveUser);
     await authenticated.register(meRoutes, { me: services.me, authMode: auth.mode });
+    await authenticated.register(adminRoutes, { overview: services.adminOverview });
     await authenticated.register(projectRoutes, { projects: services.projects });
     await authenticated.register(applicationRoutes, { applications: services.applications });
     await authenticated.register(deploymentRoutes, { deployments: services.deployments });

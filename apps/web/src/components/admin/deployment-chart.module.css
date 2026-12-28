@@ -1,0 +1,159 @@
+.figure {
+  margin: 0;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.plot {
+  position: relative;
+  padding-left: 24px;
+}
+
+.max {
+  position: absolute;
+  left: 0;
+  top: -6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  height: 140px;
+  border-bottom: 1px solid var(--border);
+  /* Recessive guide at the top of the scale. */
+  background: linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  outline: none;
+  cursor: default;
+}
+
+.day:hover,
+.day:focus-visible {
+  background: var(--surface-mid);
+  border-radius: 4px 4px 0 0;
+}
+
+.day:focus-visible {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  width: min(18px, 70%);
+  height: 100%;
+}
+
+.segment {
+  display: block;
+  min-height: 3px;
+}
+
+.segment:first-child {
+  border-radius: 4px 4px 0 0;
+}
+
+.swatch[data-kind="ready"],
+.segment[data-kind="ready"] {
+  background: var(--ok);
+}
+
+.swatch[data-kind="failed"],
+.segment[data-kind="failed"] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--failed) 0 2px,
+    color-mix(in srgb, var(--failed) 35%, transparent) 2px 4px
+  );
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-highest);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.day:hover .tooltip,
+.day:focus-visible .tooltip {
+  display: flex;
+}
+
+.axis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.axis span {
+  white-space: nowrap;
+  text-align: center;
+  overflow: visible;
+}
+
+.axis span:first-child {
+  text-align: left;
+}
+
+.axis span:last-child {
+  text-align: right;
+}
+
+@media (forced-colors: active) {
+  .segment[data-kind="ready"],
+  .swatch[data-kind="ready"] {
+    background: CanvasText;
+  }
+  .segment[data-kind="failed"],
+  .swatch[data-kind="failed"] {
+    background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 4px);
+  }
+}

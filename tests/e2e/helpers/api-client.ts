@@ -65,6 +65,14 @@ export interface ProjectView {
 }
 
 /** Thin JSON client for the platform API, as an external caller would use it. */
+/** The parts of `GET /admin/overview` the e2e checks. */
+export interface AdminOverviewView {
+  apps: { total: number; running: number };
+  deployments: { ready: number; failed: number; medianDurationMs: number | null };
+  workers: Array<{ id: string; online: boolean; clusterOk: boolean }>;
+  recentFailures: Array<{ applicationId: string; errorCode: string | null }>;
+}
+
 export function createApiClient(baseUrl = apiBaseUrl()) {
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetch(`${baseUrl}${path}`, {
@@ -99,6 +107,7 @@ export function createApiClient(baseUrl = apiBaseUrl()) {
       call<{ variables: EnvVarView[] }>("PUT", `/api/v1/applications/${applicationId}/env`, {
         variables,
       }),
+    getAdminOverview: () => call<AdminOverviewView>("GET", "/api/v1/admin/overview"),
     getDeployment: (id: string) => call<DeploymentView>("GET", `/api/v1/deployments/${id}`),
     deleteApplication: (id: string, confirm: string) =>
       call<{ status: string }>("DELETE", `/api/v1/applications/${id}?confirm=${confirm}`),

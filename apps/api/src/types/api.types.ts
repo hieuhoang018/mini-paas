@@ -1,3 +1,4 @@
+import type { AdminOverviewService } from "../services/admin-overview.service.js";
 import type { AuthMode } from "@minipaas/contracts";
 import type { ResolveUser } from "../plugins/current-user.plugin.js";
 import type { AuthRoutesOptions } from "../routes/auth.routes.js";
@@ -21,6 +22,7 @@ export interface ApiServices {
   applications: ApplicationService;
   deployments: DeploymentService;
   envVars: EnvVarService;
+  adminOverview: AdminOverviewService;
   builds: BuildService;
   logs: LogService;
   runtime: RuntimeService;

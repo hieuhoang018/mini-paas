@@ -28,6 +28,9 @@ export function toDeploymentDto(deployment: DeploymentWithBuild): DeploymentDto 
     createdAt: deployment.createdAt.toISOString(),
     startedAt: deployment.startedAt?.toISOString() ?? null,
     finishedAt: deployment.finishedAt?.toISOString() ?? null,
+    durationMs: deployment.finishedAt
+      ? deployment.finishedAt.getTime() - deployment.createdAt.getTime()
+      : null,
   };
 }
 

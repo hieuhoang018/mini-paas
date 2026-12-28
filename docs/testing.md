@@ -18,25 +18,27 @@ your dev data.
 
 1. Create a project and an app (`nginx:1.28-alpine`).
 2. Deploy, wait for `READY`, and request the app through Traefik on `127.0.0.1:8080`.
-3. Check live runtime status (1 of 1 pods ready), then read the app's logs through the
+3. Check the worker's `/health/ready` and `/health/live`, and that the admin overview
+   shows it online with one ready deployment and a median deploy time.
+4. Check live runtime status (1 of 1 pods ready), then read the app's logs through the
    API and find the access-log line of that request.
-4. Check the workload policies: the project namespace has its `minipaas-ingress`
+5. Check the workload policies: the project namespace has its `minipaas-ingress`
    NetworkPolicy, a privileged pod is refused (server-side dry run, nothing is created), and
    its `minipaas-quota` ResourceQuota (counting the app) and `minipaas-limits` LimitRange
    are in place.
-5. Deploy with more CPU than the project quota leaves room for (expect
+6. Deploy with more CPU than the project quota leaves room for (expect
    `409 PROJECT_QUOTA_EXCEEDED`).
-6. Deploy a missing image, expect `FAILED` / `IMAGE_PULL_FAILED`, and check the running
-   version still serves.
-7. Save a plain and a secret environment variable; the secret's value never comes back.
-8. Redeploy `nginx:1.29-alpine` and check the new version serves.
-9. Check the app's Deployment loads its variables Secret and the Secret holds both values.
-10. Check the app's audit trail: three deploys by the user, their outcomes by the worker,
+7. Deploy a missing image, expect `FAILED` / `IMAGE_PULL_FAILED`, and check the running
+   version still serves, and that the overview lists the failure.
+8. Save a plain and a secret environment variable; the secret's value never comes back.
+9. Redeploy `nginx:1.29-alpine` and check the new version serves.
+10. Check the app's Deployment loads its variables Secret and the Secret holds both values.
+11. Check the app's audit trail: three deploys by the user, their outcomes by the worker,
     and the variable change.
-11. Try to delete the project while it still has the app (expect 409).
-12. Delete the app: its record, Service, and Ingress are gone, the project's events show
+12. Try to delete the project while it still has the app (expect 409).
+13. Delete the app: its record, Service, and Ingress are gone, the project's events show
     the deletion, and Traefik returns 404.
-13. Delete the project: its record is gone and its namespace is terminating.
+14. Delete the project: its record is gone and its namespace is terminating.
 
 A second spec checks the built dashboard. It starts `next start` (port 3102) against the
 same API and worker, deploys an app, and then checks that:
@@ -46,6 +48,7 @@ same API and worker, deploys an app, and then checks that:
 - the page's scripts and styles are served;
 - the browser's `/api` path reaches the API through the dashboard (cluster status, live
   runtime, logs), and API errors come through unchanged;
+- the admin overview renders for the dev admin;
 - an unknown app answers 404 with the not-found page.
 
 Clicking through the UI isn't part of it: the component tests in `apps/web` cover that.
@@ -93,4 +96,4 @@ the API, worker, and dashboard logs are printed.
 A run takes about a minute once the images are cached. CI runs it in the
 `cluster-e2e` job.
 
-Overrides: `E2E_API_PORT`, `E2E_WEB_PORT`, `KUBE_CONTEXT`, `APP_PUBLIC_PORT`.
+Overrides: `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_WORKER_HEALTH_PORT` (default 3103), `KUBE_CONTEXT`, `APP_PUBLIC_PORT`.

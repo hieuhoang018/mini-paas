@@ -113,6 +113,8 @@ export interface DeploymentDto {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Queued to finished (READY, FAILED, CANCELLED), in milliseconds; null while running. */
+  durationMs: number | null;
 }
 
 /** Where an app's image comes from. */
@@ -338,4 +340,69 @@ export interface ApiErrorBody {
     message: string;
     details?: { issues?: ValidationIssueDto[] } & Record<string, unknown>;
   };
+}
+
+/** Counts for one UTC day of the overview's deployment chart. */
+export interface DeploymentDayDto {
+  /** YYYY-MM-DD (UTC). */
+  date: string;
+  ready: number;
+  failed: number;
+}
+
+export interface WorkerStatusDto {
+  id: string;
+  startedAt: string;
+  lastSeenAt: string;
+  /** Seen within the last 30 seconds. */
+  online: boolean;
+  /** Whether its last Kubernetes API call worked. */
+  clusterOk: boolean;
+}
+
+export type JobKindDto = "DEPLOY" | "DEPLOY_BUILD" | "DELETE_APPLICATION" | "DELETE_PROJECT";
+export type JobStatusDto = "PENDING" | "CLAIMED" | "DONE" | "FAILED";
+
+export interface RecentJobDto {
+  id: string;
+  kind: JobKindDto;
+  status: JobStatusDto;
+  /** Null once the project or app is gone. */
+  projectName: string | null;
+  applicationName: string | null;
+  applicationId: string | null;
+  lastErrorCode: string | null;
+  updatedAt: string;
+}
+
+export interface RecentFailureDto {
+  deploymentId: string;
+  applicationId: string;
+  applicationName: string;
+  projectName: string;
+  errorCode: string | null;
+  finishedAt: string;
+}
+
+/** `GET /admin/overview` (admins): the whole platform at a glance. */
+export interface AdminOverviewDto {
+  generatedAt: string;
+  /** Projects not being deleted. */
+  projects: number;
+  apps: { total: number; running: number; failed: number; deploying: number };
+  /** Deployments that finished in the last `days` days. */
+  deployments: {
+    days: number;
+    ready: number;
+    failed: number;
+    /** ready / (ready + failed); null when none finished. */
+    successRate: number | null;
+    /** Median queued-to-ready time of READY deployments; null when none. */
+    medianDurationMs: number | null;
+    daily: DeploymentDayDto[];
+  };
+  jobs: { pending: number; running: number; oldestPendingAt: string | null };
+  workers: WorkerStatusDto[];
+  recentJobs: RecentJobDto[];
+  recentFailures: RecentFailureDto[];
 }

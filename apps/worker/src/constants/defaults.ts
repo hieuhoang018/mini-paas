@@ -15,5 +15,17 @@ export const LOOP_ERROR_BACKOFF_MS = 5_000;
 export const RETRY_BASE_DELAY_MS = 5_000;
 export const RETRY_MAX_DELAY_MS = 300_000;
 
+/** How often the worker writes its heartbeat and checks the cluster. */
+export const HEARTBEAT_INTERVAL_MS = 10_000;
+/** Not ready (and shown offline) when the last good heartbeat is older than this. */
+export const HEARTBEAT_STALE_MS = 30_000;
+/** Heartbeat rows of workers unseen for this long are deleted. */
+export const HEARTBEAT_RETENTION_MS = 24 * 60 * 60 * 1000;
+/** Cap on one cluster check, so a hung API server can't stall the heartbeat. */
+export const CLUSTER_PING_TIMEOUT_MS = 5_000;
+/** Health endpoints, on loopback by default. */
+export const DEFAULT_HEALTH_HOST = "127.0.0.1";
+export const DEFAULT_HEALTH_PORT = 3002;
+
 /** Server-side apply field manager: marks which fields MiniPaaS owns on each object. */
 export const FIELD_MANAGER = "minipaas-worker";

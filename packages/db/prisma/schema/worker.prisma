@@ -1,0 +1,13 @@
+/// One row per running worker process, written every few seconds (M4a step 7). The admin
+/// overview shows which workers are alive; rows unseen for a day are pruned by the workers.
+model WorkerHeartbeat {
+  /// The worker's id (`locked_by` on the jobs it claims).
+  workerId   String   @id @map("worker_id")
+  startedAt  DateTime @map("started_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @map("last_seen_at") @db.Timestamptz(3)
+  /// Whether the worker's last call to the Kubernetes API worked.
+  clusterOk  Boolean  @map("cluster_ok")
+
+  @@index([lastSeenAt])
+  @@map("worker_heartbeats")
+}

@@ -14,6 +14,7 @@ import {
 } from "../helpers/cluster.js";
 import { getViaIngress } from "../helpers/ingress-http.js";
 import { type Platform, startPlatform } from "../helpers/platform.js";
+import { workerHealthUrl } from "../helpers/e2e-env.js";
 import { pollUntil } from "../helpers/poll.js";
 
 const FIRST_IMAGE = "nginx:1.28-alpine";
@@ -89,6 +90,26 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     expect((await platform.api.getApplication(app.id)).status).toBe("RUNNING");
   });
 
+  it("reports the worker healthy, on its own endpoint and in the admin overview", async () => {
+    const ready = await pollUntil(
+      () => fetch(`${workerHealthUrl()}/health/ready`),
+      (res) => res.status === 200,
+      { timeoutMs: 20_000, intervalMs: 500, waitingFor: "the worker to report ready" },
+    );
+    expect(await ready.json()).toEqual({
+      status: "ok",
+      checks: { database: { status: "ok" }, kubernetes: { status: "ok" } },
+    });
+    expect((await fetch(`${workerHealthUrl()}/health/live`)).status).toBe(200);
+
+    // The e2e user is the dev admin.
+    const overview = await platform.api.getAdminOverview();
+    expect(overview.workers).toEqual([expect.objectContaining({ online: true, clusterOk: true })]);
+    expect(overview.apps).toMatchObject({ total: 1, running: 1 });
+    expect(overview.deployments.ready).toBe(1);
+    expect(overview.deployments.medianDurationMs).toBeGreaterThan(0);
+  });
+
   it("reports live runtime status from the cluster", async () => {
     const runtime = await platform.api.getRuntime(app.id);
     expect(runtime).toMatchObject({ desiredReplicas: 1, readyReplicas: 1 });
@@ -140,6 +161,12 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
 
     expect((await getViaIngress(app.hostname)).status).toBe(200);
     expect((await platform.api.getApplication(app.id)).status).toBe("RUNNING");
+    const overview = await platform.api.getAdminOverview();
+    expect(overview.recentFailures[0]).toMatchObject({
+      applicationId: app.id,
+      errorCode: "IMAGE_PULL_FAILED",
+    });
+    expect(overview.deployments.failed).toBe(1);
   });
 
   it("saves environment variables without returning the secret", async () => {

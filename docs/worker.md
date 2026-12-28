@@ -19,6 +19,9 @@ Run it next to the API (`pnpm --filter @minipaas/api dev`), queue a deployment (
 [api.md](api.md)), and open `http://<app-slug>.localhost:8080` once it is `READY`.
 `Ctrl+C` stops the worker cleanly. A job in progress is handed back for the next run.
 
+It serves `/health/live` and `/health/ready` on `127.0.0.1:3002` and writes a heartbeat
+every 10 seconds ([operations.md](operations.md)).
+
 ## What one deployment does
 
 1. **Claim** the oldest due job and take a 30-second lease on it. Several workers can run
@@ -146,6 +149,8 @@ Read from the root `.env`:
 | `WORKER_ROLLOUT_TIMEOUT_MS` | `180000`          | Max wait for one rollout attempt               |
 | `WORKER_ID`                 | host-pid-rand     | Name recorded on claimed jobs                  |
 | `REGISTRY_URL`              | `https://ghcr.io` | Registry GitHub builds push to (same as API)   |
+| `WORKER_HEALTH_HOST`        | `127.0.0.1`       | Where the health endpoints listen              |
+| `WORKER_HEALTH_PORT`        | `3002`            | Port of the health endpoints                   |
 | `ENV_ENCRYPTION_KEYS`       | (unset)           | Decrypts secret variables (same as API)        |
 | `PROJECT_QUOTA_*`           | 4000 / 8192 / 20  | Project quota: CPU (m), memory (MiB), pods     |
 | `LOG_LEVEL`                 | `info`            | Log level                                      |

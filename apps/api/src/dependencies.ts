@@ -24,8 +24,10 @@ import { createDeletionRepository } from "./repositories/deletion.repository.js"
 import { createDeploymentRepository } from "./repositories/deployment.repository.js";
 import { createEnvVarRepository } from "./repositories/env-var.repository.js";
 import { createGithubInstallationRepository } from "./repositories/github-installation.repository.js";
+import { createOverviewRepository } from "./repositories/overview.repository.js";
 import { createProjectRepository } from "./repositories/project.repository.js";
 import { createWebhookDeliveryRepository } from "./repositories/webhook-delivery.repository.js";
+import { createAdminOverviewService } from "./services/admin-overview.service.js";
 import { createApplicationService } from "./services/application.service.js";
 import { createAuditService } from "./services/audit.service.js";
 import { createBuildService } from "./services/build.service.js";
@@ -80,6 +82,7 @@ export function createServices(
       github: githubService,
     }),
     deployments: createDeploymentService({ applications, deployments }),
+    adminOverview: createAdminOverviewService({ overview: createOverviewRepository(prisma) }),
     envVars: createEnvVarService({
       applications,
       envVars: createEnvVarRepository(prisma),

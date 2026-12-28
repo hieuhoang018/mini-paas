@@ -5,6 +5,7 @@ import {
   type KubernetesObject,
   KubernetesObjectApi,
   PatchStrategy,
+  VersionApi,
 } from "@kubernetes/client-node";
 import {
   LABEL_APPLICATION_ID,
@@ -30,6 +31,7 @@ export function createKubernetesGateway(kc: KubeConfig): KubernetesGateway {
   const objects = KubernetesObjectApi.makeApiClient(kc);
   const apps = kc.makeApiClient(AppsV1Api);
   const core = kc.makeApiClient(CoreV1Api);
+  const version = kc.makeApiClient(VersionApi);
 
   async function readIfExists(obj: KubernetesObject): Promise<KubernetesObject | null> {
     try {
@@ -88,6 +90,10 @@ export function createKubernetesGateway(kc: KubeConfig): KubernetesGateway {
   }
 
   return {
+    async ping() {
+      await version.getCode();
+    },
+
     async apply(resources) {
       // The namespace must exist before namespaced objects can be applied; the NetworkPolicy,
       // quota, and limits go in before any pod starts.

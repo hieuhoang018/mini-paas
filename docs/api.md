@@ -89,6 +89,7 @@ Every error has the same shape:
 | GET    | `/api/v1/auth/github/callback` (browser, from GitHub) | 302     |
 | POST   | `/api/v1/auth/sign-out`                               | 204     |
 | GET    | `/api/v1/me`                                          | 200     |
+| GET    | `/api/v1/admin/overview` (admins)                     | 200     |
 | GET    | `/api/v1/cluster`                                     | 200     |
 | POST   | `/api/v1/projects`                                    | 201     |
 | GET    | `/api/v1/projects` (`?all=true`: everyone's, admins)  | 200     |
@@ -190,8 +191,18 @@ back), which isn't saved as the app's image; anything else is `400 GITHUB_APP_IM
 Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `READY` | `FAILED`
 (with `error.code` and a safe `error.message`). A deployment also has `trigger` (`MANUAL`, or
 `GITHUB_BUILD` for a deployed build), `commitSha` (null for image apps), and `build`
-(`{id, commitMessage, runUrl}` of the build that produced it, else null). The [worker](worker.md) does the actual
+(`{id, commitMessage, runUrl}` of the build that produced it, else null), and `durationMs`
+(queued to finished; null until it finishes). The [worker](worker.md) does the actual
 deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
+
+### Admin overview
+
+`GET /api/v1/admin/overview` (admins; others get `403 ADMIN_ONLY`) returns counts of
+projects and apps by status, deployments finished in the last 14 days (`ready`, `failed`,
+`successRate`, `medianDurationMs`, and `daily` per UTC day), the job backlog (`pending`,
+`running`, `oldestPendingAt`), `workers` from their heartbeats (`online` when seen in the
+last 30s, `clusterOk`), and the 10 latest jobs and failed deployments. See
+[operations.md](operations.md).
 
 ### Limits and quotas
 
