@@ -21,6 +21,8 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @minipaas/db migrate:dev",
     "db:generate": "pnpm --filter @minipaas/db generate",
+    "db:backup": "pnpm --filter @minipaas/db db:backup",
+    "db:restore": "pnpm --filter @minipaas/db db:restore",
     "auth:claim-dev-data": "pnpm build:packages && pnpm --filter @minipaas/api auth:claim-dev-data",
     "env:reencrypt": "pnpm build:packages && pnpm --filter @minipaas/api env:reencrypt",
     "doctor": "bash scripts/doctor.sh",

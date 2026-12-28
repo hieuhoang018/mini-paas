@@ -10,7 +10,8 @@
   "dependencies": {
     "@kubernetes/client-node": "^2.0.2",
     "@minipaas/db": "workspace:*",
-    "@minipaas/kubernetes": "workspace:*"
+    "@minipaas/kubernetes": "workspace:*",
+    "@minipaas/secrets": "workspace:*"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",

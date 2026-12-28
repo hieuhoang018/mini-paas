@@ -26,3 +26,7 @@ kubeconfig*
 # Next.js build output and generated types
 .next
 next-env.d.ts
+
+# Database backups (pnpm db:backup writes outside the repo; this is a safety net)
+*.dump
+*.dump.partial

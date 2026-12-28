@@ -45,3 +45,8 @@ It refreshes every 10 seconds while open.
 Each deployment's `durationMs` is the time from queued to finished (ready, failed, or
 cancelled), including time waiting for a worker. Deploy history and the deployment page show
 it as "Duration".
+
+## When something goes wrong
+
+See the [runbooks](runbooks/README.md): backing up and restoring the database, image-pull
+failures, and deployments stuck in Queued or Applying.
