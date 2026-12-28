@@ -24,7 +24,7 @@ export interface BuildDeployContext {
 export type BuildDeployBlocker =
   | { kind: "done" }
   | { kind: "skip"; reason: "app_deleting" | "not_github" | "not_succeeded" }
-  | { kind: "not_deployed"; code: "SUPERSEDED" };
+  | { kind: "not_deployed"; code: "SUPERSEDED" | "PROJECT_QUOTA_EXCEEDED" };
 
 export type QueueBuildResult =
   | { status: "queued"; deploymentId: string }

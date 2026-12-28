@@ -38,6 +38,10 @@ const NOT_DEPLOYED: Record<BuildDeployErrorCode, NotDeployedReason> = {
     label: "Newer build deployed",
     hint: "A newer build of this app was already deployed, so this one was skipped.",
   },
+  PROJECT_QUOTA_EXCEEDED: {
+    label: "Over project quota",
+    hint: "Deploying it would go over the project's CPU, memory, or pod quota. Lower the app's resources or delete another app, then re-run the workflow.",
+  },
   INTERNAL_ERROR: {
     label: "Couldn't deploy",
     hint: "Something unexpected went wrong. Re-run the workflow to try again.",

@@ -18,10 +18,18 @@ function setup() {
     projects: projects.repo,
     applications: applications.repo,
     deletions: deletions.repo,
+    maxAppsPerProject: 10,
     appDomain: "localhost",
     appPublicPort: 8080,
   });
-  return { service, project, app, created: applications.created, deletions: deletions.requests };
+  return {
+    service,
+    project,
+    app,
+    created: applications.created,
+    maxApps: applications.maxApps,
+    deletions: deletions.requests,
+  };
 }
 
 describe("ApplicationService", () => {
@@ -53,6 +61,12 @@ describe("ApplicationService", () => {
       replicas: 1,
       healthCheckPath: null,
     });
+  });
+
+  it("passes the apps-per-project limit to the repository", async () => {
+    const { service, project, maxApps } = setup();
+    await service.create(ALICE, project.id, { name: "X", image: "nginx", containerPort: 80 });
+    expect(maxApps).toEqual([10]);
   });
 
   it("keeps explicit resources and health path", async () => {
@@ -136,6 +150,7 @@ describe("ApplicationService with a GitHub source", () => {
       projects: fakeProjectRepository([project]).repo,
       applications: applications.repo,
       deletions: fakeDeletionRepository().repo,
+      maxAppsPerProject: 10,
       appDomain: "localhost",
       appPublicPort: 8080,
       ...(github ? { github } : {}),

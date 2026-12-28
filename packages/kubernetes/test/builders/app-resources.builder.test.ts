@@ -10,6 +10,8 @@ describe("buildAppResources", () => {
     expect(objects.map((o) => o.kind)).toEqual([
       "Namespace",
       "NetworkPolicy",
+      "ResourceQuota",
+      "LimitRange",
       "Secret",
       "Deployment",
       "Service",
@@ -20,6 +22,8 @@ describe("buildAppResources", () => {
     }
     const namespaced = [
       resources.networkPolicy,
+      resources.resourceQuota,
+      resources.limitRange,
       resources.envSecret,
       resources.deployment,
       resources.service,
@@ -34,6 +38,17 @@ describe("buildAppResources", () => {
     const { networkPolicy } = buildAppResources(sampleSpec(), { ingressNamespace: "ingress" });
     expect(networkPolicy.spec?.ingress?.[0]?._from?.[1]?.namespaceSelector?.matchLabels).toEqual({
       "kubernetes.io/metadata.name": "ingress",
+    });
+  });
+
+  it("passes the quota option to the ResourceQuota", () => {
+    const { resourceQuota } = buildAppResources(sampleSpec(), {
+      quota: { cpuMillicores: 1500, memoryMiB: 2048, pods: 6 },
+    });
+    expect(resourceQuota.spec?.hard).toMatchObject({
+      pods: "6",
+      "limits.cpu": "1500m",
+      "limits.memory": "2048Mi",
     });
   });
 

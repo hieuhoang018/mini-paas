@@ -12,6 +12,8 @@ export const E2E = {
   ingressHost: "127.0.0.1",
   ingressPort: Number(process.env.APP_PUBLIC_PORT ?? 8080),
   appDomain: "localhost",
+  /** Project CPU quota for the run: room for the 100m test apps, easy to go over on purpose. */
+  projectQuotaCpuMillicores: 1000,
 } as const;
 
 export const apiBaseUrl = () => `http://127.0.0.1:${E2E.apiPort}`;

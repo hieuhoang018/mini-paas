@@ -2,6 +2,7 @@ import { parseKeyring } from "@minipaas/secrets";
 import type { ApiConfig } from "../types/config.types.js";
 import { loadAuthConfig } from "./auth-env.js";
 import { loadGithubConfig, loadRegistryUrl } from "./github-env.js";
+import { loadLimits } from "./limits-env.js";
 import { parsePort } from "../utils/parse-port.js";
 
 const DEFAULT_PORT = 3001;
@@ -29,5 +30,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     github: loadGithubConfig(env),
     registryUrl: loadRegistryUrl(env),
     envKeyring: env.ENV_ENCRYPTION_KEYS?.trim() ? parseKeyring(env.ENV_ENCRYPTION_KEYS) : null,
+    limits: loadLimits(env),
   };
 }

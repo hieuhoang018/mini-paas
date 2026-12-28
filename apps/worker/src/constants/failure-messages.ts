@@ -17,6 +17,8 @@ export const FAILURE_MESSAGES = {
   registryUnavailable: "The image registry could not be reached.",
   secretsUnavailable:
     "A secret environment variable couldn't be read. Set it again in the app's settings, or ask an admin to check the platform's encryption key.",
+  quotaExceeded:
+    "The project's CPU, memory, or pod quota is used up, so the app's pods couldn't start. Use smaller resources or delete another app in the project.",
   unexpected: "An unexpected error occurred while deploying.",
   gaveUp: (attempts: number) => `Gave up after ${attempts} attempts.`,
 } as const;

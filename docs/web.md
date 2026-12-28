@@ -24,7 +24,7 @@ server runs, so a built dashboard can point at any API without rebuilding.
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `/`                               | Projects as a grid or list with app status summaries, a filter, and "Create project"                              |
 | `/projects/:id`                   | The project's apps, its recent activity, and "Create application"                                                 |
-| `/projects/:id/settings`          | Name, slug, namespace, and delete (only once the project has no apps)                                             |
+| `/projects/:id/settings`          | Name, slug, namespace, resource quota (CPU, memory, apps in use), and delete (only once the project has no apps)  |
 | `/projects/:id/apps/new`          | Four-step wizard: source (public image or GitHub repository), image or repository and branch, settings, review    |
 | `/apps/:id`                       | Live health (pods, restarts, reasons), latest deployment, source, and recent activity                             |
 | `/apps/:id/deploys`               | Deploy history with status filter, search, older pages, and "Roll back to this"                                   |
@@ -66,8 +66,12 @@ without a deployed build, or an app with a deployment running only saves; the va
 apply with the next deploy. Admins see others' variables read-only. Without
 `ENV_ENCRYPTION_KEYS` the section says variables are turned off.
 
+At the projects or apps limit ([limits.md](limits.md)), "Create project" or "Create
+application" is disabled with a line saying why. A deploy over the project quota shows the
+API's message; the quota card in project settings turns amber when a resource is 90% used.
+
 Not in the dashboard yet, because the platform doesn't support them: custom domains, changing an app's GitHub repository or branch, usage metrics,
-renaming, quotas, listing or revoking your other sessions.
+renaming, changing limits per user or project, listing or revoking your other sessions.
 
 ## How it talks to the API
 

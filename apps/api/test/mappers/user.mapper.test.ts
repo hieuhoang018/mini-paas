@@ -13,24 +13,27 @@ const base: UserWithIdentities = {
   identities: [],
 } as UserWithIdentities;
 
+const LIMITS = { projectsPerUser: 5, appsPerProject: 10 };
+
 describe("toMeDto", () => {
   it("adds the GitHub login and the auth mode", () => {
     const user = {
       ...base,
       identities: [{ provider: "GITHUB", providerLogin: "octocat", lastSignInAt: null }],
     } as UserWithIdentities;
-    expect(toMeDto(user, "github")).toEqual({
+    expect(toMeDto(user, "github", LIMITS)).toEqual({
       id: "u1",
       name: "Octo Cat",
       email: null,
       role: "ADMIN",
       githubLogin: "octocat",
       authMode: "github",
+      limits: LIMITS,
     });
   });
 
   it("has no GitHub login for the dev admin", () => {
-    expect(toMeDto({ ...base, email: "admin@localhost" }, "dev")).toMatchObject({
+    expect(toMeDto({ ...base, email: "admin@localhost" }, "dev", LIMITS)).toMatchObject({
       githubLogin: null,
       authMode: "dev",
     });

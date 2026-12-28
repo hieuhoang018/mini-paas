@@ -17,6 +17,8 @@ export interface DeploymentObservation {
   readyReplicas: number;
   availableReplicas: number;
   conditions: ConditionObservation[];
+  /** True when Kubernetes refused to create pods because the namespace quota is used up. */
+  quotaExceeded: boolean;
 }
 
 export interface PodObservation {
@@ -35,7 +37,10 @@ export interface RolloutObservation {
   pods: PodObservation[];
 }
 
+/** Why a rollout isn't moving, used to explain a timeout. */
+export type RolloutStall = "crashing" | "quota";
+
 export type RolloutVerdict =
-  | { state: "progressing"; hint?: string }
+  | { state: "progressing"; hint?: string; stall?: RolloutStall }
   | { state: "ready" }
   | { state: "failed"; failure: DeploymentFailure };

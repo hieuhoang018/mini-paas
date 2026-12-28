@@ -13,6 +13,7 @@ import {
 } from "../helpers/fakes.js";
 import {
   makeContext,
+  makeDeploymentObs,
   makeJob,
   progressingObservation,
   readyObservation,
@@ -46,6 +47,7 @@ function setup(
     now: clock.now,
     sleep: clock.sleep,
     envKeyring: options.envKeyring ?? null,
+    projectQuota: { cpuMillicores: 1500, memoryMiB: 3072, pods: 7 },
   });
   const run = (job: DeployJob = makeJob(), signal = new AbortController().signal) =>
     processor.process(job, signal);
@@ -66,6 +68,7 @@ describe("deployment processor", () => {
     expect(t.deployments.statuses).toEqual(["APPLYING", "READY"]);
     expect(t.gateway.applied).toHaveLength(1);
     expect(t.gateway.applied[0]?.deployment.metadata?.namespace).toBe("mp-0197a0000000");
+    expect(t.gateway.applied[0]?.resourceQuota.spec?.hard?.["limits.cpu"]).toBe("1500m");
     // Lease renewed while waiting.
     expect(t.jobs.events.filter((e) => e.type === "renew").length).toBeGreaterThanOrEqual(2);
   });
@@ -95,6 +98,17 @@ describe("deployment processor", () => {
 
     await t.run();
     expect(t.deployments.failure?.safeMessage).toMatch(/crashing/);
+  });
+
+  it("fails with QUOTA_EXCEEDED when the quota still refuses pods at the timeout", async () => {
+    const t = setup({
+      observations: [
+        { deployment: makeDeploymentObs({ readyReplicas: 0, quotaExceeded: true }), pods: [] },
+      ],
+    });
+
+    expect(await t.run()).toBe("failed");
+    expect(t.deployments.failure).toMatchObject({ code: "QUOTA_EXCEEDED", retryable: false });
   });
 
   it("schedules a retry with backoff on a transient cluster error", async () => {

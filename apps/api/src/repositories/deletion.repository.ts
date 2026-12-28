@@ -73,7 +73,7 @@ export function createDeletionRepository(prisma: PrismaClient): DeletionReposito
 
     requestProjectDeletion: (projectId, requestedById) =>
       prisma.$transaction(async (tx) => {
-        // Blocks concurrent app creation, which takes a shared lock on the project row.
+        // Blocks concurrent app creation and deploys, which lock the project row too.
         const [locked] = await tx.$queryRaw<Array<{ namespace: string }>>`
           SELECT namespace_name AS namespace FROM projects WHERE id = ${projectId}::uuid FOR UPDATE`;
         if (!locked) throw new NotFoundError("Project");

@@ -74,7 +74,32 @@ describe("evaluateRollout", () => {
     expect(evaluate(progressingObservation({ waitingReasons: ["CrashLoopBackOff"] }))).toEqual({
       state: "progressing",
       hint: "container is crashing",
+      stall: "crashing",
     });
+  });
+
+  it("waits while the project quota refuses new pods", () => {
+    const obs = {
+      deployment: makeDeploymentObs({ readyReplicas: 0, quotaExceeded: true }),
+      pods: [],
+    };
+    expect(evaluate(obs)).toEqual({
+      state: "progressing",
+      hint: "project quota is used up",
+      stall: "quota",
+    });
+  });
+
+  it("fails with QUOTA_EXCEEDED when the deadline passes with pods refused by the quota", () => {
+    const obs = {
+      deployment: makeDeploymentObs({
+        readyReplicas: 0,
+        quotaExceeded: true,
+        conditions: [{ type: "Progressing", status: "False", reason: "ProgressDeadlineExceeded" }],
+      }),
+      pods: [],
+    };
+    expect(failureCode(obs)).toBe("QUOTA_EXCEEDED");
   });
 
   it("ignores failing pods from the previous revision", () => {

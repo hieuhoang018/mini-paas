@@ -20,6 +20,7 @@ describe("projects API", () => {
       role: "DEVELOPER",
       githubLogin: null,
       authMode: "github",
+      limits: { projectsPerUser: 5, appsPerProject: 10 },
     });
   });
 

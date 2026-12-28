@@ -155,6 +155,24 @@ describe("build repository", () => {
     expect((await builds.loadContext(newer.build.id))?.newerBuildDeployed).toBe(false);
   });
 
+  it("doesn't deploy a build whose rollout wouldn't fit the project quota", async () => {
+    const { app } = await seedGithubApp(prisma);
+    await prisma.application.update({
+      where: { id: app.id },
+      data: { status: "RUNNING", cpuMillicores: 600 },
+    });
+    await seedSucceededBuild(prisma, app);
+    const job = await claim();
+    // Running pod (600m) plus the surge pod (600m) is over 1000m.
+    const tight = createBuildRepository(prisma, { cpuMillicores: 1000, memoryMiB: 8192, pods: 20 });
+
+    expect(await tight.queueDeployment(job, { image: IMAGE, digest: DIGEST })).toEqual({
+      status: "blocked",
+      blocker: { kind: "not_deployed", code: "PROJECT_QUOTA_EXCEEDED" },
+    });
+    expect(await prisma.deployment.count()).toBe(0);
+  });
+
   it("refuses to queue for an app being deleted", async () => {
     const { app } = await seedGithubApp(prisma);
     await seedSucceededBuild(prisma, app);

@@ -65,6 +65,8 @@ Every error has the same shape:
 | 409    | `APPLICATION_DELETING`, `PROJECT_DELETING`, `PROJECT_NOT_EMPTY` | Conflicts with a deletion                        |
 | 409    | `INSTALLATION_LINKED_ELSEWHERE`, `INSTALLATION_SUSPENDED`       | GitHub installation can't be used                |
 | 409    | `LAST_ADMIN`, `ALREADY_A_USER`, `INVITE_EXISTS`                 | User or invite conflicts                         |
+| 409    | `PROJECT_LIMIT_REACHED`, `APP_LIMIT_REACHED`                    | At the projects or apps limit                    |
+| 409    | `PROJECT_QUOTA_EXCEEDED`                                        | The deploy wouldn't fit the project quota        |
 | 500    | `INTERNAL_ERROR`                                                | Unexpected; details are logged, never returned   |
 | 502    | `GITHUB_UNAVAILABLE`                                            | GitHub failed; `details.githubCode` says how     |
 | 503    | `CLUSTER_UNAVAILABLE`                                           | Logs or runtime requested, cluster unreachable   |
@@ -91,6 +93,7 @@ Every error has the same shape:
 | POST   | `/api/v1/projects`                                    | 201     |
 | GET    | `/api/v1/projects` (`?all=true`: everyone's, admins)  | 200     |
 | GET    | `/api/v1/projects/:projectId`                         | 200     |
+| GET    | `/api/v1/projects/:projectId/quota`                   | 200     |
 | DELETE | `/api/v1/projects/:projectId?confirm=<slug>`          | 202     |
 | POST   | `/api/v1/projects/:projectId/applications`            | 201     |
 | GET    | `/api/v1/projects/:projectId/applications`            | 200     |
@@ -176,7 +179,9 @@ curl -X POST localhost:3001/api/v1/applications/$APP_ID/deployments
 The body is optional. Any of `image`, `containerPort`, `resources`, `healthCheckPath` (or
 `null` to go back to TCP checks) overrides the app's settings for this deploy _and_ is saved
 as the new setting. Only one deployment per app can be `QUEUED` or `APPLYING` at a time;
-another request returns `409 DEPLOYMENT_IN_PROGRESS`.
+another request returns `409 DEPLOYMENT_IN_PROGRESS`. A deploy that wouldn't fit the
+project's CPU, memory, or pod quota during its rollout returns `409 PROJECT_QUOTA_EXCEEDED`
+with `details: { resource, needed, limit }` (see [limits.md](limits.md)).
 
 A GitHub app deploys its builds. By hand it only accepts an `image` pinned to a digest of its
 own repository (`ghcr.io/owner/name@sha256:…`, i.e. an earlier deployment: retry or roll
@@ -187,6 +192,19 @@ Poll `GET /api/v1/deployments/:id` for `status`: `QUEUED` → `APPLYING` → `RE
 `GITHUB_BUILD` for a deployed build), `commitSha` (null for image apps), and `build`
 (`{id, commitMessage, runUrl}` of the build that produced it, else null). The [worker](worker.md) does the actual
 deploy; deployments stay `QUEUED` until it is running. Error codes are listed there.
+
+### Limits and quotas
+
+```bash
+curl localhost:3001/api/v1/projects/$PROJECT_ID/quota
+# {"apps": {"used": 3, "limit": 10}, "cpuMillicores": {"used": 400, "limit": 4000},
+#  "memoryMiB": {"used": 384, "limit": 8192}, "pods": {"used": 3, "limit": 20}}
+```
+
+`used` counts apps deployed at least once. `GET /api/v1/me` includes
+`limits: { projectsPerUser, appsPerProject }`. Creating past them returns
+`409 PROJECT_LIMIT_REACHED` or `409 APP_LIMIT_REACHED` with `details: { limit }`. See
+[limits.md](limits.md).
 
 ### Environment variables
 
@@ -393,7 +411,8 @@ one, `GET /github/status` says `"configured": false` and the others answer
 `commitSha`, `commitMessage` (first line), `branch`, `conclusion` (GitHub's raw value),
 `runUrl`, `imageDigest`, `deploymentId` once deployed, and `deployErrorCode` when a successful
 build wasn't deployed (`IMAGE_NOT_FOUND`, `IMAGE_NOT_PUBLIC`, `INVALID_IMAGE`,
-`REGISTRY_UNAVAILABLE`, `SUPERSEDED`, `INTERNAL_ERROR`; see [worker.md](worker.md)).
+`REGISTRY_UNAVAILABLE`, `SUPERSEDED`, `PROJECT_QUOTA_EXCEEDED`, `INTERNAL_ERROR`; see
+[worker.md](worker.md)).
 
 #### Webhooks
 

@@ -1,3 +1,4 @@
+import type { ProjectQuota } from "@minipaas/kubernetes";
 import type { Keyring } from "@minipaas/secrets";
 import type { Logger } from "pino";
 import type { ImageDigestResolver } from "@minipaas/github";
@@ -45,6 +46,8 @@ export interface DeploymentProcessorDeps extends AttemptDeps {
   ingressClassName?: string;
   /** Decrypts secret variables. Null when ENV_ENCRYPTION_KEYS isn't set. */
   envKeyring?: Keyring | null;
+  /** Project namespace quota (PROJECT_QUOTA_*); the package default when unset. */
+  projectQuota?: ProjectQuota;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 

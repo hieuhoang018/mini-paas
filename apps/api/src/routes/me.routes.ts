@@ -7,5 +7,5 @@ export const meRoutes: FastifyPluginAsync<{ me: MeService; authMode: AuthMode }>
   app,
   { me, authMode },
 ) => {
-  app.get("/me", async (request) => toMeDto(await me.me(request.currentUser), authMode));
+  app.get("/me", async (request) => toMeDto(await me.me(request.currentUser), authMode, me.limits));
 };

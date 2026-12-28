@@ -138,6 +138,7 @@ export function makeDeploymentObs(
     readyReplicas: 1,
     availableReplicas: 1,
     conditions: [{ type: "Progressing", status: "True", reason: "NewReplicaSetAvailable" }],
+    quotaExceeded: false,
     ...overrides,
   };
 }

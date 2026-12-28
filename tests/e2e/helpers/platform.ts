@@ -31,6 +31,8 @@ export async function startPlatform(options: PlatformOptions = {}): Promise<Plat
 
   // A throwaway key per run, shared by the API (encrypts) and the worker (decrypts).
   const envKeys = `e2e:${randomBytes(32).toString("base64")}`;
+  // A small CPU quota, so a deploy over it is easy to provoke; the API and worker share it.
+  const quota = { PROJECT_QUOTA_CPU_MILLICORES: String(E2E.projectQuotaCpuMillicores) };
   const apiProcess = startProcess("api", "apps/api/dist/server.js", {
     DATABASE_URL: databaseUrl,
     API_HOST: "127.0.0.1",
@@ -41,6 +43,7 @@ export async function startPlatform(options: PlatformOptions = {}): Promise<Plat
     KUBE_CONTEXT: E2E.kubeContext,
     LOG_LEVEL: "warn",
     ENV_ENCRYPTION_KEYS: envKeys,
+    ...quota,
     ...options.apiEnv,
   });
   const workerProcess = startProcess("worker", "apps/worker/dist/main.js", {
@@ -49,6 +52,7 @@ export async function startPlatform(options: PlatformOptions = {}): Promise<Plat
     WORKER_POLL_INTERVAL_MS: "500",
     LOG_LEVEL: "info",
     ENV_ENCRYPTION_KEYS: envKeys,
+    ...quota,
     ...options.workerEnv,
   });
   const processes = [apiProcess, workerProcess];

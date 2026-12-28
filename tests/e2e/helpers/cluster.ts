@@ -2,7 +2,9 @@ import {
   AppsV1Api,
   CoreV1Api,
   NetworkingV1Api,
+  type V1LimitRange,
   type V1NetworkPolicy,
+  type V1ResourceQuota,
 } from "@kubernetes/client-node";
 import { LABEL_MANAGED_BY, LABEL_PROJECT_ID, MANAGED_BY_VALUE } from "@minipaas/kubernetes";
 import { httpStatusCode, loadKubeConfig } from "@minipaas/kubernetes/client";
@@ -65,6 +67,17 @@ export async function networkPolicies(namespace: string): Promise<V1NetworkPolic
   const kc = loadKubeConfig(E2E.kubeContext);
   const list = await kc.makeApiClient(NetworkingV1Api).listNamespacedNetworkPolicy({ namespace });
   return list.items;
+}
+
+/** The namespace's ResourceQuotas and LimitRanges, as the API server stored them. */
+export async function quotaObjects(
+  namespace: string,
+): Promise<{ quotas: V1ResourceQuota[]; limitRanges: V1LimitRange[] }> {
+  const [quotas, limitRanges] = await Promise.all([
+    coreApi().listNamespacedResourceQuota({ namespace }),
+    coreApi().listNamespacedLimitRange({ namespace }),
+  ]);
+  return { quotas: quotas.items, limitRanges: limitRanges.items };
 }
 
 /**

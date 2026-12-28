@@ -6,7 +6,13 @@ const signOut = vi.fn();
 vi.mock("../../../src/lib/api/auth", () => ({ signOut: () => signOut() }));
 const { UserMenu } = await import("../../../src/components/shell/user-menu");
 
-const base = { id: "u1", name: "Ada Lovelace", email: null, role: "ADMIN" as const };
+const base = {
+  id: "u1",
+  name: "Ada Lovelace",
+  email: null,
+  role: "ADMIN" as const,
+  limits: { projectsPerUser: 5, appsPerProject: 10 },
+};
 
 afterEach(() => {
   signOut.mockReset();

@@ -10,27 +10,37 @@ import type {
 import type { DeletionRepository } from "../../src/repositories/deletion.repository.js";
 import type {
   ProjectRepository,
+  ProjectUsage,
   ProjectWithOwner,
 } from "../../src/repositories/project.repository.js";
 import type { Viewer } from "../../src/utils/access.js";
+import { ConflictError } from "../../src/errors/conflict.error.js";
 import { makeApplication, makeDeployment } from "./fixtures.js";
 
 const sees = (viewer: Viewer, ownerId: string) => viewer.role === "ADMIN" || viewer.id === ownerId;
 
 /** In-memory stand-ins so services can be tested without a database. */
-export function fakeProjectRepository(seed: Project[] = []) {
+export function fakeProjectRepository(
+  seed: Project[] = [],
+  usage: ProjectUsage = { apps: 0, reserved: { cpuMillicores: 0, memoryMiB: 0, pods: 0 } },
+) {
   const owned = (project: Project): ProjectWithOwner => ({
     ...project,
     owner: { id: project.ownerId, email: null, displayName: null },
   });
   const rows = seed.map(owned);
   const repo: ProjectRepository = {
-    async create(data) {
+    async create(data, maxProjects) {
+      const owned_ = rows.filter((p) => p.ownerId === data.ownerId && p.status !== "DELETING");
+      if (owned_.length >= maxProjects) {
+        throw new ConflictError("PROJECT_LIMIT_REACHED", "limit", { limit: maxProjects });
+      }
       const now = new Date();
       const project = owned({ ...data, status: "ACTIVE", createdAt: now, updatedAt: now });
       rows.push(project);
       return project;
     },
+    usage: async () => usage,
     listByOwner: async (ownerId) => rows.filter((p) => p.ownerId === ownerId),
     listAll: async () => [...rows],
     findVisible: async (id, viewer) =>
@@ -42,8 +52,10 @@ export function fakeProjectRepository(seed: Project[] = []) {
 export function fakeApplicationRepository(seed: Array<{ app: Application; ownerId: string }> = []) {
   const rows = [...seed];
   const created: Application[] = [];
+  const maxApps: number[] = [];
   const repo: ApplicationRepository = {
-    async create({ image, source, ...data }) {
+    async create({ image, source, ...data }, _actorId, limit) {
+      maxApps.push(limit);
       const app = makeApplication({
         ...data,
         ...source,
@@ -62,7 +74,7 @@ export function fakeApplicationRepository(seed: Array<{ app: Application; ownerI
       return row ? { ...row.app, latestDeployment: null, ownerId: row.ownerId } : null;
     },
   };
-  return { repo, created };
+  return { repo, created, maxApps };
 }
 
 export function fakeDeploymentRepository() {

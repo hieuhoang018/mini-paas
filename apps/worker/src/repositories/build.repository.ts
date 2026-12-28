@@ -1,4 +1,11 @@
-import { recordAuditEvent, snapshotEnvVars, type Prisma, type PrismaClient } from "@minipaas/db";
+import {
+  lockProjectFootprints,
+  recordAuditEvent,
+  snapshotEnvVars,
+  type Prisma,
+  type PrismaClient,
+} from "@minipaas/db";
+import { DEFAULT_PROJECT_QUOTA, rolloutShortfall, type ProjectQuota } from "@minipaas/kubernetes";
 import type {
   BuildDeployContext,
   BuildDeployErrorCode,
@@ -65,19 +72,32 @@ async function loadContext(client: Client, buildId: string): Promise<BuildDeploy
   };
 }
 
-export function createBuildRepository(prisma: PrismaClient): BuildRepository {
+async function appFootprint(tx: Prisma.TransactionClient, id: string) {
+  return tx.application.findUniqueOrThrow({
+    where: { id },
+    select: { cpuMillicores: true, memoryMiB: true, replicas: true },
+  });
+}
+
+export function createBuildRepository(
+  prisma: PrismaClient,
+  quota: ProjectQuota = DEFAULT_PROJECT_QUOTA,
+): BuildRepository {
   return {
     loadContext: (buildId) => loadContext(prisma, buildId),
 
     queueDeployment: (job, { image, digest }) =>
       prisma.$transaction(async (tx): Promise<QueueBuildResult> => {
-        // Same lock the API takes to queue or delete, so checks and the insert can't interleave.
+        // Same locks, in the same order (project, then app), as the API takes to queue or
+        // delete, so checks and the insert can't interleave.
+        const [build] = await tx.$queryRaw<Array<{ applicationId: string }>>`
+          SELECT application_id::text AS "applicationId" FROM builds WHERE id = ${job.buildId}::uuid`;
+        if (!build) return { status: "blocked", blocker: { kind: "done" } };
+        const footprints = await lockProjectFootprints(tx, build.applicationId);
         await tx.$queryRaw`
-          SELECT id FROM applications
-          WHERE id = (SELECT application_id FROM builds WHERE id = ${job.buildId}::uuid)
-          FOR UPDATE`;
+          SELECT id FROM applications WHERE id = ${build.applicationId}::uuid FOR UPDATE`;
         const ctx = await loadContext(tx, job.buildId);
-        if (!ctx) return { status: "blocked", blocker: { kind: "done" } };
+        if (!ctx || !footprints) return { status: "blocked", blocker: { kind: "done" } };
         const blocker = buildDeployBlocker(ctx);
         if (blocker) return { status: "blocked", blocker };
 
@@ -85,6 +105,16 @@ export function createBuildRepository(prisma: PrismaClient): BuildRepository {
           where: { applicationId: ctx.applicationId, status: { in: [...ACTIVE_STATUSES] } },
         });
         if (active > 0) return { status: "busy" };
+
+        // Same settings as now, new image: it fits if the running app plus its surge pod fit.
+        const { others, current } = footprints;
+        const next = current ?? (await appFootprint(tx, ctx.applicationId));
+        if (rolloutShortfall({ others, current, next }, quota)) {
+          return {
+            status: "blocked",
+            blocker: { kind: "not_deployed", code: "PROJECT_QUOTA_EXCEEDED" },
+          };
+        }
 
         const app = await tx.application.update({
           where: { id: ctx.applicationId },

@@ -36,6 +36,8 @@ export interface ApplicationServiceDeps {
   deletions: DeletionRepository;
   appDomain: string;
   appPublicPort: number;
+  /** Apps one project may hold (MAX_APPS_PER_PROJECT). */
+  maxAppsPerProject: number;
   /** Resolves GitHub sources; without it, creating a GitHub app answers 503. */
   github?: Pick<GithubService, "resolveSource">;
 }
@@ -89,6 +91,7 @@ export function createApplicationService(deps: ApplicationServiceDeps): Applicat
           healthCheckPath: input.healthCheckPath ?? null,
         },
         user.id,
+        deps.maxAppsPerProject,
       );
     },
 

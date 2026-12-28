@@ -27,7 +27,42 @@ describe("rollout observation mapper", () => {
       readyReplicas: 0,
       availableReplicas: 0,
       conditions: [{ type: "Available", status: "True", reason: "MinimumReplicasAvailable" }],
+      quotaExceeded: false,
     });
+  });
+
+  it("flags pods refused by the namespace quota, without keeping the message", () => {
+    const deployment: V1Deployment = {
+      status: {
+        conditions: [
+          {
+            type: "ReplicaFailure",
+            status: "True",
+            reason: "FailedCreate",
+            message: 'pods "app-x" is forbidden: exceeded quota: minipaas-quota, requested: ...',
+          },
+        ],
+      },
+    };
+    const obs = toDeploymentObservation(deployment);
+    expect(obs.quotaExceeded).toBe(true);
+    expect(JSON.stringify(obs)).not.toContain("forbidden");
+  });
+
+  it("doesn't flag other pod creation failures as quota", () => {
+    const deployment: V1Deployment = {
+      status: {
+        conditions: [
+          {
+            type: "ReplicaFailure",
+            status: "True",
+            reason: "FailedCreate",
+            message: "violates PodSecurity",
+          },
+        ],
+      },
+    };
+    expect(toDeploymentObservation(deployment).quotaExceeded).toBe(false);
   });
 
   it("collects waiting reasons, the deployment annotation, and unschedulable state", () => {

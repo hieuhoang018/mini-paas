@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "DeploymentErrorCode" ADD VALUE 'QUOTA_EXCEEDED' BEFORE 'INTERNAL_ERROR';

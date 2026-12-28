@@ -5,6 +5,7 @@ import {
   type Project,
   type User,
 } from "@minipaas/db";
+import { sumFootprints } from "@minipaas/kubernetes";
 import { ConflictError } from "../errors/conflict.error.js";
 import type { NewProject } from "../types/project.types.js";
 import { projectScope, type Viewer } from "../utils/access.js";
@@ -16,8 +17,18 @@ export type ProjectWithOwner = Project & {
 
 const withOwner = { owner: { select: { id: true, email: true, displayName: true } } } as const;
 
+/** What a project's apps hold right now, for its quota card. */
+export interface ProjectUsage {
+  /** Apps not being deleted (the apps-per-project count). */
+  apps: number;
+  /** Reserved by apps that may have pods (every status except NOT_DEPLOYED). */
+  reserved: { cpuMillicores: number; memoryMiB: number; pods: number };
+}
+
 export interface ProjectRepository {
-  create(data: NewProject): Promise<ProjectWithOwner>;
+  /** Refuses with PROJECT_LIMIT_REACHED when the owner already has `maxProjects`. */
+  create(data: NewProject, maxProjects: number): Promise<ProjectWithOwner>;
+  usage(projectId: string): Promise<ProjectUsage>;
   listByOwner(ownerId: string): Promise<ProjectWithOwner[]>;
   /** Every user's projects (admins). */
   listAll(): Promise<ProjectWithOwner[]>;
@@ -27,9 +38,21 @@ export interface ProjectRepository {
 
 export function createProjectRepository(prisma: PrismaClient): ProjectRepository {
   return {
-    async create(data) {
+    async create(data, maxProjects) {
       try {
         return await prisma.$transaction(async (tx) => {
+          // The owner's row lock makes concurrent creates count one after the other.
+          await tx.$queryRaw`SELECT id FROM users WHERE id = ${data.ownerId}::uuid FOR UPDATE`;
+          const owned = await tx.project.count({
+            where: { ownerId: data.ownerId, status: { not: "DELETING" } },
+          });
+          if (owned >= maxProjects) {
+            throw new ConflictError(
+              "PROJECT_LIMIT_REACHED",
+              `You can have up to ${maxProjects} project${maxProjects === 1 ? "" : "s"}. Delete one to create another.`,
+              { limit: maxProjects },
+            );
+          }
           const project = await tx.project.create({ data, include: withOwner });
           await recordAuditEvent(tx, {
             action: "project.created",
@@ -48,6 +71,17 @@ export function createProjectRepository(prisma: PrismaClient): ProjectRepository
         }
         throw err;
       }
+    },
+
+    async usage(projectId) {
+      const [apps, reserved] = await Promise.all([
+        prisma.application.count({ where: { projectId, status: { not: "DELETING" } } }),
+        prisma.application.findMany({
+          where: { projectId, status: { not: "NOT_DEPLOYED" } },
+          select: { cpuMillicores: true, memoryMiB: true, replicas: true },
+        }),
+      ]);
+      return { apps, reserved: sumFootprints(reserved) };
     },
 
     listByOwner: (ownerId) =>

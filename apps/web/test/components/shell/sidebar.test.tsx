@@ -17,6 +17,7 @@ const me = {
   role: "ADMIN" as const,
   githubLogin: null,
   authMode: "dev" as const,
+  limits: { projectsPerUser: 5, appsPerProject: 10 },
 };
 
 describe("Sidebar", () => {

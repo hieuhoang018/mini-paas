@@ -17,7 +17,8 @@ export type VisibleApplication = ApplicationWithLatest & { ownerId: string };
 
 export interface ApplicationRepository {
   /** `actorId`: the user creating it, for the audit trail. */
-  create(data: NewApplication, actorId: string): Promise<Application>;
+  /** Refuses with APP_LIMIT_REACHED when the project already has `maxApps`. */
+  create(data: NewApplication, actorId: string, maxApps: number): Promise<Application>;
   listByProject(projectId: string): Promise<ApplicationWithLatest[]>;
   /** Null when the app doesn't exist or the viewer may not see its project (admins see all). */
   findVisible(id: string, viewer: Viewer): Promise<VisibleApplication | null>;
@@ -38,14 +39,25 @@ function flatten(app: Application & { deployments: DeploymentWithBuild[] }): App
 
 export function createApplicationRepository(prisma: PrismaClient): ApplicationRepository {
   return {
-    async create({ image, source, ...data }, actorId) {
+    async create({ image, source, ...data }, actorId, maxApps) {
       try {
         return await prisma.$transaction(async (tx) => {
-          // Shared lock: waits for (and is blocked by) a concurrent project deletion request.
+          // The project lock orders this after a concurrent deletion request, and concurrent
+          // creates one after the other so the app count holds.
           const [project] = await tx.$queryRaw<Array<{ status: string }>>`
-            SELECT status::text AS status FROM projects WHERE id = ${data.projectId}::uuid FOR SHARE`;
+            SELECT status::text AS status FROM projects WHERE id = ${data.projectId}::uuid FOR UPDATE`;
           if (project?.status === "DELETING") {
             throw new ConflictError("PROJECT_DELETING", "This project is being deleted");
+          }
+          const apps = await tx.application.count({
+            where: { projectId: data.projectId, status: { not: "DELETING" } },
+          });
+          if (apps >= maxApps) {
+            throw new ConflictError(
+              "APP_LIMIT_REACHED",
+              `A project can have up to ${maxApps} app${maxApps === 1 ? "" : "s"}. Delete one to add another.`,
+              { limit: maxApps },
+            );
           }
           const app = await tx.application.create({
             data: { ...data, ...source, imageReference: image },

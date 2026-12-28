@@ -6,5 +6,6 @@ export const BUILD_DEPLOY_ERROR_CODES: readonly BuildDeployErrorCode[] = [
   "INVALID_IMAGE",
   "REGISTRY_UNAVAILABLE",
   "SUPERSEDED",
+  "PROJECT_QUOTA_EXCEEDED",
   "INTERNAL_ERROR",
 ];

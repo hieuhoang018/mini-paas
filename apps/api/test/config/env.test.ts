@@ -21,7 +21,35 @@ describe("loadConfig", () => {
       github: null,
       registryUrl: "https://ghcr.io",
       envKeyring: null,
+      limits: {
+        projectsPerUser: 5,
+        appsPerProject: 10,
+        projectQuota: { cpuMillicores: 4000, memoryMiB: 8192, pods: 20 },
+      },
     });
+  });
+
+  it("reads limits and refuses ones that aren't positive integers", () => {
+    expect(
+      loadConfig({
+        DATABASE_URL,
+        MAX_PROJECTS_PER_USER: "2",
+        MAX_APPS_PER_PROJECT: "3",
+        PROJECT_QUOTA_CPU_MILLICORES: "1500",
+        PROJECT_QUOTA_MEMORY_MIB: "2048",
+        PROJECT_QUOTA_PODS: "6",
+      }).limits,
+    ).toEqual({
+      projectsPerUser: 2,
+      appsPerProject: 3,
+      projectQuota: { cpuMillicores: 1500, memoryMiB: 2048, pods: 6 },
+    });
+    expect(() => loadConfig({ DATABASE_URL, MAX_APPS_PER_PROJECT: "0" })).toThrow(
+      /MAX_APPS_PER_PROJECT/,
+    );
+    expect(() => loadConfig({ DATABASE_URL, PROJECT_QUOTA_MEMORY_MIB: "1.5" })).toThrow(
+      /PROJECT_QUOTA_MEMORY_MIB/,
+    );
   });
 
   it("reads ENV_ENCRYPTION_KEYS; a bad value fails without being echoed", () => {

@@ -9,6 +9,7 @@ import {
   envSecretValues,
   namespacePhase,
   networkPolicies,
+  quotaObjects,
   remainingRoutes,
 } from "../helpers/cluster.js";
 import { getViaIngress } from "../helpers/ingress-http.js";
@@ -102,6 +103,21 @@ describe("deploy lifecycle (API + worker + k3d)", () => {
     const rejected = await dryRunPrivilegedPod(project!.namespace);
     expect(rejected.status).toBe(403);
     expect(rejected.message).toContain("PodSecurity");
+
+    const { quotas, limitRanges } = await quotaObjects(project!.namespace);
+    expect(quotas.map((q) => q.metadata?.name)).toEqual(["minipaas-quota"]);
+    expect(quotas[0]?.spec?.hard).toMatchObject({ "limits.cpu": "1", pods: "20" });
+    // The running app is counted against it.
+    expect(quotas[0]?.status?.used?.["limits.cpu"]).toBe("100m");
+    // `_default` is client-node's name for `default`: check it reached the server.
+    expect(limitRanges[0]?.spec?.limits?.[0]?._default).toEqual({ cpu: "100m", memory: "128Mi" });
+  });
+
+  it("refuses a deploy that wouldn't fit the project quota", async () => {
+    // The running 100m pod plus a new 1000m pod during the rollout is over the 1000m quota.
+    await expect(
+      platform.api.deploy(app.id, { resources: { cpuMillicores: 1000, memoryMiB: 128 } }),
+    ).rejects.toThrow(/409: .*PROJECT_QUOTA_EXCEEDED/);
   });
 
   it("returns the app's logs, including the request just made", async () => {

@@ -1,3 +1,4 @@
+import type { ProjectQuota } from "@minipaas/kubernetes";
 import type { Keyring } from "@minipaas/secrets";
 
 export interface WorkerConfig {
@@ -17,4 +18,6 @@ export interface WorkerConfig {
   registryUrl: string;
   /** Decrypts secret variables (ENV_ENCRYPTION_KEYS). Null: apps with secrets fail to deploy. */
   envKeyring: Keyring | null;
+  /** Per-project namespace quota (PROJECT_QUOTA_*); also used to check GitHub build deploys. */
+  projectQuota: ProjectQuota;
 }

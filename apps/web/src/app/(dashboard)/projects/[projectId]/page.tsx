@@ -11,6 +11,7 @@ import { listApplications } from "@/lib/api/applications";
 import { listProjectEvents } from "@/lib/api/observability";
 import { orNotFound } from "@/lib/api/or-not-found";
 import { getMe } from "@/lib/api/platform";
+import { appLimitReason } from "@/lib/format/limits";
 import { getProject } from "@/lib/api/projects";
 import { notOwnerReason } from "@/lib/format/access";
 import { summarizeStatuses } from "@/lib/format/status";
@@ -33,6 +34,8 @@ export default async function ProjectPage({ params }: Props) {
     getMe(),
   ]);
   const notOwner = notOwnerReason(project, me);
+  const atLimit = notOwner ? undefined : appLimitReason(apps, me);
+  const cannotCreate = notOwner ?? atLimit;
   const deleting = project.status === "DELETING";
   const changing =
     deleting || apps.some((a) => a.status === "DEPLOYING" || a.status === "DELETING");
@@ -61,6 +64,7 @@ export default async function ProjectPage({ params }: Props) {
             <p className="muted small">
               {apps.length === 0 ? "No applications" : summarizeStatuses(apps.map((a) => a.status))}
             </p>
+            {atLimit && !deleting && <p className="hint">{atLimit}</p>}
           </div>
           {!deleting && (
             <div className="row">
@@ -68,13 +72,13 @@ export default async function ProjectPage({ params }: Props) {
                 <Settings size={14} aria-hidden="true" />
                 Project settings
               </Link>
-              {notOwner ? (
+              {cannotCreate ? (
                 <button
                   type="button"
                   className="button"
                   data-variant="primary"
                   disabled
-                  title={notOwner}
+                  title={cannotCreate}
                 >
                   <Plus size={16} aria-hidden="true" />
                   Create application
@@ -99,7 +103,7 @@ export default async function ProjectPage({ params }: Props) {
           </h2>
           <AppsTable
             apps={apps}
-            createHref={deleting || notOwner ? undefined : `/projects/${project.id}/apps/new`}
+            createHref={deleting || cannotCreate ? undefined : `/projects/${project.id}/apps/new`}
           />
         </section>
 

@@ -1,4 +1,6 @@
+import { DEFAULT_PROJECT_QUOTA, rolloutShortfall, type ProjectQuota } from "@minipaas/kubernetes";
 import {
+  lockProjectFootprints,
   recordAuditEvent,
   snapshotEnvVars,
   type Deployment,
@@ -9,6 +11,7 @@ import { ConflictError } from "../errors/conflict.error.js";
 import type { WorkloadConfig } from "../types/application.types.js";
 import type { Page, PageRequest } from "../types/pagination.types.js";
 import { projectScope, type Viewer } from "../utils/access.js";
+import { quotaShortfallMessage } from "../utils/quota-message.js";
 import { toPage } from "../utils/to-page.js";
 
 export type DeploymentBuildSummary = {
@@ -49,10 +52,16 @@ const ACTIVE_STATUSES = ["QUEUED", "APPLYING"] as const;
 const NEWEST_FIRST = [{ createdAt: "desc" as const }, { id: "desc" as const }];
 const withBuild = { build: { select: { id: true, commitMessage: true, runUrl: true } } };
 
-export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepository {
+export function createDeploymentRepository(
+  prisma: PrismaClient,
+  quota: ProjectQuota = DEFAULT_PROJECT_QUOTA,
+): DeploymentRepository {
   return {
     queue: ({ applicationId, requestedById, config, commitSha = null }) =>
       prisma.$transaction(async (tx) => {
+        // Project lock first: deploys across the project's apps take turns, so the quota check
+        // below sees every earlier one (ADR 0004).
+        const footprints = await lockProjectFootprints(tx, applicationId);
         // Row lock serializes concurrent deploy (and delete) requests for the same app.
         const [locked] = await tx.$queryRaw<Array<{ status: string; source: string }>>`
           SELECT status::text AS status, source_type::text AS source
@@ -69,6 +78,18 @@ export function createDeploymentRepository(prisma: PrismaClient): DeploymentRepo
             "DEPLOYMENT_IN_PROGRESS",
             "This app already has a deployment in progress; wait for it to finish",
           );
+        }
+
+        if (footprints) {
+          const { others, current } = footprints;
+          const shortfall = rolloutShortfall({ others, current, next: config }, quota);
+          if (shortfall) {
+            throw new ConflictError(
+              "PROJECT_QUOTA_EXCEEDED",
+              quotaShortfallMessage(shortfall),
+              shortfall,
+            );
+          }
         }
 
         const { image, ...rest } = config;

@@ -30,6 +30,11 @@ export const projectRoutes: FastifyPluginAsync<{ projects: ProjectService }> = a
     return toProjectDto(await projects.get(request.currentUser, projectId));
   });
 
+  app.get("/projects/:projectId/quota", async (request) => {
+    const { projectId } = parseWith(projectParamsSchema, request.params);
+    return projects.quota(request.currentUser, projectId);
+  });
+
   app.delete("/projects/:projectId", async (request, reply) => {
     const { projectId } = parseWith(projectParamsSchema, request.params);
     const { confirm } = parseWith(deleteQuerySchema, request.query);

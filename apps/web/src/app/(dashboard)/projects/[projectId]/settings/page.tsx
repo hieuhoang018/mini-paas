@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { DeleteProject } from "@/components/projects/delete-project";
+import { QuotaCard } from "@/components/projects/quota-card";
 import { TopBar } from "@/components/shell/top-bar";
 import { listApplications } from "@/lib/api/applications";
 import { orNotFound } from "@/lib/api/or-not-found";
-import { getProject } from "@/lib/api/projects";
+import { getProject, getProjectQuota } from "@/lib/api/projects";
 
 interface Props {
   params: Promise<{ projectId: string }>;
@@ -14,7 +15,10 @@ export const metadata: Metadata = { title: "Project settings" };
 export default async function ProjectSettingsPage({ params }: Props) {
   const { projectId } = await params;
   const project = await orNotFound(getProject(projectId));
-  const { items: apps } = await listApplications(projectId);
+  const [{ items: apps }, quota] = await Promise.all([
+    listApplications(projectId),
+    getProjectQuota(projectId),
+  ]);
 
   return (
     <>
@@ -47,6 +51,8 @@ export default async function ProjectSettingsPage({ params }: Props) {
             </div>
           </dl>
         </section>
+
+        <QuotaCard quota={quota} />
 
         {project.status !== "DELETING" && (
           <section className="card" aria-labelledby="delete-heading" data-danger>

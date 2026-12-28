@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@minipaas/db";
 import type { GithubOAuthClient } from "@minipaas/github";
+import { DEFAULT_PLATFORM_LIMITS } from "./constants/limits.js";
 import { SESSION_COOKIE, SIGN_IN_RATE_LIMIT, SIGN_IN_RATE_WINDOW_MS } from "./constants/auth.js";
 import type { ResolveUser } from "./plugins/current-user.plugin.js";
 import { createAccountRepository } from "./repositories/account.repository.js";
@@ -49,15 +50,16 @@ import type { GithubIntegration } from "./types/github.types.js";
 export function createServices(
   prisma: PrismaClient,
   config: Pick<ApiConfig, "appDomain" | "appPublicPort" | "registryUrl"> &
-    Partial<Pick<ApiConfig, "envKeyring">>,
+    Partial<Pick<ApiConfig, "envKeyring" | "limits">>,
   cluster?: ClusterReader,
   github: GithubIntegration | null = null,
   githubUsers: Pick<GithubOAuthClient, "findUserByLogin"> | null = null,
 ): ApiServices {
+  const limits = config.limits ?? DEFAULT_PLATFORM_LIMITS;
   const projects = createProjectRepository(prisma);
   const users = createUserRepository(prisma);
   const applications = createApplicationRepository(prisma);
-  const deployments = createDeploymentRepository(prisma);
+  const deployments = createDeploymentRepository(prisma, limits.projectQuota);
   const deletions = createDeletionRepository(prisma);
   const registryHost = new URL(config.registryUrl).host;
   const githubService = createGithubService({
@@ -67,13 +69,14 @@ export function createServices(
   });
 
   return {
-    projects: createProjectService({ projects, deletions }),
+    projects: createProjectService({ projects, deletions, limits }),
     applications: createApplicationService({
       projects,
       applications,
       deletions,
       appDomain: config.appDomain,
       appPublicPort: config.appPublicPort,
+      maxAppsPerProject: limits.appsPerProject,
       github: githubService,
     }),
     deployments: createDeploymentService({ applications, deployments }),
@@ -93,7 +96,7 @@ export function createServices(
       integration: github,
       registryHost,
     }),
-    me: createMeService({ users }),
+    me: createMeService({ users, limits }),
     users: createUserAdminService({
       users,
       invites: createInviteRepository(prisma),

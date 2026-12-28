@@ -44,6 +44,8 @@ enum DeploymentErrorCode {
   INGRESS_FAILURE
   /// A secret variable couldn't be decrypted (key missing, unknown, or value modified).
   SECRETS_UNAVAILABLE
+  /// Kubernetes refused the app's pods because the project's ResourceQuota is used up.
+  QUOTA_EXCEEDED
   INTERNAL_ERROR
 }
 

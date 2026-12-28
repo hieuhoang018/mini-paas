@@ -6,6 +6,11 @@ export { recordAuditEvent } from "./audit/record-audit-event.js";
 export type { AuditAction, AuditEventInput, AuditMetadata } from "./audit/audit.types.js";
 export { envSecretContext, parseEnvSnapshot, type EnvVarSnapshot } from "./env/env-snapshot.js";
 export { snapshotEnvVars } from "./env/snapshot-env-vars.js";
+export {
+  lockProjectFootprints,
+  type ProjectFootprints,
+  type ResourceFootprint,
+} from "./quota/project-footprints.js";
 export type { CreatePrismaClientOptions, DatabaseHealth } from "./types/database.types.js";
 
 // Generated client, model types, and enums.

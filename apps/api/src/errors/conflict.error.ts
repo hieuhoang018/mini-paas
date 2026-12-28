@@ -11,10 +11,13 @@ export type ConflictCode =
   | "INSTALLATION_SUSPENDED"
   | "LAST_ADMIN"
   | "ALREADY_A_USER"
-  | "INVITE_EXISTS";
+  | "INVITE_EXISTS"
+  | "PROJECT_LIMIT_REACHED"
+  | "APP_LIMIT_REACHED"
+  | "PROJECT_QUOTA_EXCEEDED";
 
 export class ConflictError extends AppError {
-  constructor(code: ConflictCode, message: string) {
-    super(409, code, message);
+  constructor(code: ConflictCode, message: string, details?: unknown) {
+    super(409, code, message, details);
   }
 }

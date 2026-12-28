@@ -8,6 +8,7 @@ const me = {
   role: "ADMIN" as const,
   githubLogin: "ada",
   authMode: "github" as const,
+  limits: { projectsPerUser: 5, appsPerProject: 10 },
 };
 
 describe("access", () => {

@@ -89,11 +89,13 @@ export function createKubernetesGateway(kc: KubeConfig): KubernetesGateway {
 
   return {
     async apply(resources) {
-      // The namespace must exist before namespaced objects can be applied, and the
-      // NetworkPolicy goes in before any pod starts.
+      // The namespace must exist before namespaced objects can be applied; the NetworkPolicy,
+      // quota, and limits go in before any pod starts.
       await applyOne(resources.namespace);
       const namespaced = [
         resources.networkPolicy,
+        resources.resourceQuota,
+        resources.limitRange,
         resources.envSecret,
         resources.deployment,
         resources.service,

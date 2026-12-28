@@ -16,7 +16,25 @@ describe("loadConfig", () => {
       rolloutTimeoutMs: 180_000,
       registryUrl: "https://ghcr.io",
       envKeyring: null,
+      projectQuota: { cpuMillicores: 4000, memoryMiB: 8192, pods: 20 },
     });
+  });
+
+  it("reads PROJECT_QUOTA_* and refuses non-positive values", () => {
+    expect(
+      loadConfig(
+        {
+          ...base,
+          PROJECT_QUOTA_CPU_MILLICORES: "2000",
+          PROJECT_QUOTA_MEMORY_MIB: "4096",
+          PROJECT_QUOTA_PODS: "8",
+        },
+        id,
+      ).projectQuota,
+    ).toEqual({ cpuMillicores: 2000, memoryMiB: 4096, pods: 8 });
+    expect(() => loadConfig({ ...base, PROJECT_QUOTA_PODS: "0" }, id)).toThrow(
+      /PROJECT_QUOTA_PODS/,
+    );
   });
 
   it("reads ENV_ENCRYPTION_KEYS and refuses a bad one without echoing it", () => {

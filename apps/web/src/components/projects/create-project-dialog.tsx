@@ -9,7 +9,8 @@ import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
 import { useToast } from "../ui/toast";
 
-export function CreateProjectButton() {
+/** `disabledReason`: why the user can't create one now (at the projects-per-user limit). */
+export function CreateProjectButton({ disabledReason }: { disabledReason?: string } = {}) {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -47,7 +48,14 @@ export function CreateProjectButton() {
 
   return (
     <>
-      <button type="button" className="button" data-variant="primary" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="button"
+        data-variant="primary"
+        disabled={disabledReason !== undefined}
+        title={disabledReason}
+        onClick={() => setOpen(true)}
+      >
         <Plus size={16} aria-hidden="true" />
         Create project
       </button>

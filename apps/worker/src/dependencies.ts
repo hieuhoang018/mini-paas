@@ -31,10 +31,11 @@ export function createWorker(
     rolloutTimeoutMs: config.rolloutTimeoutMs,
     rolloutPollIntervalMs: ROLLOUT_POLL_INTERVAL_MS,
     envKeyring: config.envKeyring,
+    projectQuota: config.projectQuota,
   });
   const build = createBuildDeployProcessor({
     jobs,
-    builds: createBuildRepository(prisma),
+    builds: createBuildRepository(prisma, config.projectQuota),
     registry: createImageDigestResolver({ registryUrl: config.registryUrl }),
     logger,
     busyRetryMs: BUILD_BUSY_RETRY_MS,

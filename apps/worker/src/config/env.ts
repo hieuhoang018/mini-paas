@@ -9,6 +9,7 @@ import {
 } from "../constants/defaults.js";
 import type { WorkerConfig } from "../types/config.types.js";
 import { parsePositiveInt } from "../utils/parse-positive-int.js";
+import { parseProjectQuota } from "../utils/project-quota.js";
 import { generateWorkerId } from "../utils/worker-id.js";
 
 export function loadConfig(
@@ -44,5 +45,6 @@ export function loadConfig(
     ),
     registryUrl: parseRegistryUrl(env.REGISTRY_URL),
     envKeyring: env.ENV_ENCRYPTION_KEYS?.trim() ? parseKeyring(env.ENV_ENCRYPTION_KEYS) : null,
+    projectQuota: parseProjectQuota(env),
   };
 }

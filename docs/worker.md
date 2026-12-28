@@ -23,12 +23,12 @@ Run it next to the API (`pnpm --filter @minipaas/api dev`), queue a deployment (
 
 1. **Claim** the oldest due job and take a 30-second lease on it. Several workers can run
    at once. Each job goes to one of them (`FOR UPDATE SKIP LOCKED`).
-2. **Render** the Namespace, NetworkPolicy, variables Secret, Deployment, Service, and
-   Ingress from the deployment's saved settings (`packages/kubernetes`), and mark the
+2. **Render** the Namespace, NetworkPolicy, ResourceQuota, LimitRange, variables Secret,
+   Deployment, Service, and Ingress from the deployment's saved settings (`packages/kubernetes`), and mark the
    deployment `APPLYING`. Secret variables are decrypted here, in memory
    ([env-vars.md](env-vars.md)).
 3. **Apply** them with Kubernetes server-side apply, namespace first, then the network
-   policy and the Secret. Applying the same
+   policy, quota, limits, and the Secret. Applying the same
    deployment twice changes nothing. The worker refuses to touch an existing object that
    MiniPaaS didn't create for that project and app.
 4. **Wait** for the rollout, checking every 2 seconds and renewing the lease each time.
@@ -51,6 +51,8 @@ Every project namespace and app gets the same settings (`packages/kubernetes`):
   `SETGID` (root images such as `nginx:alpine` need the last three to start).
 - **Network:** a `minipaas-ingress` NetworkPolicy lets traffic in only from apps in the same
   project and from Traefik. Other projects can't reach the app. Outbound traffic is open.
+- **Quota:** a `minipaas-quota` ResourceQuota caps the project's CPU, memory, and pods, and a
+  `minipaas-limits` LimitRange bounds each container ([limits.md](limits.md)).
 
 Namespaces created before these settings get them on their next deploy.
 
@@ -62,6 +64,8 @@ worker:
 1. **Checks** the build still needs deploying: skips it if the app is being deleted, and
    records it as `SUPERSEDED` if a newer build of the app was already deployed ("newer" means
    GitHub reported it later).
+   It also records `PROJECT_QUOTA_EXCEEDED` if the rollout wouldn't fit the project quota
+   (the same check as the API's, [limits.md](limits.md)).
 2. **Resolves** the image `ghcr.io/<owner>/<repo>:<commit sha>` to its digest with an
    anonymous registry request, so the image must be public.
 3. **Queues** a normal deployment of `ghcr.io/<owner>/<repo>@sha256:…` with the app's current
@@ -75,14 +79,15 @@ database lock, so two builds finishing together queue one deployment at a time.
 When a build can't be deployed, the reason is saved on the build and the running version
 keeps serving:
 
-| Code                   | Meaning                                                     | Retried |
-| ---------------------- | ----------------------------------------------------------- | ------- |
-| `IMAGE_NOT_FOUND`      | No image is tagged with the commit (check the workflow)     | no      |
-| `IMAGE_NOT_PUBLIC`     | The package is private (or missing); make it public on GHCR | no      |
-| `INVALID_IMAGE`        | The app's image path isn't valid on the configured registry | no      |
-| `SUPERSEDED`           | A newer build was already deployed                          | no      |
-| `REGISTRY_UNAVAILABLE` | The registry couldn't be reached                            | yes     |
-| `INTERNAL_ERROR`       | Anything unexpected                                         | yes     |
+| Code                     | Meaning                                                     | Retried |
+| ------------------------ | ----------------------------------------------------------- | ------- |
+| `IMAGE_NOT_FOUND`        | No image is tagged with the commit (check the workflow)     | no      |
+| `IMAGE_NOT_PUBLIC`       | The package is private (or missing); make it public on GHCR | no      |
+| `INVALID_IMAGE`          | The app's image path isn't valid on the configured registry | no      |
+| `SUPERSEDED`             | A newer build was already deployed                          | no      |
+| `PROJECT_QUOTA_EXCEEDED` | The rollout wouldn't fit the project quota                  | no      |
+| `REGISTRY_UNAVAILABLE`   | The registry couldn't be reached                            | yes     |
+| `INTERNAL_ERROR`         | Anything unexpected                                         | yes     |
 
 ## What a deletion does
 
@@ -118,6 +123,7 @@ user (`actor: null`). See [api.md](api.md#audit-events).
 | `ROLLOUT_TIMEOUT`        | Never became ready: crashing, wrong port, or failing health path | no      |
 | `INGRESS_FAILURE`        | The cluster rejected the Ingress                                 | no      |
 | `SECRETS_UNAVAILABLE`    | A secret variable couldn't be decrypted (key missing or changed) | no      |
+| `QUOTA_EXCEEDED`         | The project quota still refused the new pods when time ran out   | no      |
 | `K8S_UNAVAILABLE`        | Cluster unreachable or overloaded (or the worker lacks access)   | yes\*   |
 | `INTERNAL_ERROR`         | Anything unexpected                                              | yes     |
 
@@ -141,6 +147,7 @@ Read from the root `.env`:
 | `WORKER_ID`                 | host-pid-rand     | Name recorded on claimed jobs                  |
 | `REGISTRY_URL`              | `https://ghcr.io` | Registry GitHub builds push to (same as API)   |
 | `ENV_ENCRYPTION_KEYS`       | (unset)           | Decrypts secret variables (same as API)        |
+| `PROJECT_QUOTA_*`           | 4000 / 8192 / 20  | Project quota: CPU (m), memory (MiB), pods     |
 | `LOG_LEVEL`                 | `info`            | Log level                                      |
 
 ## Current limits

@@ -10,7 +10,7 @@ import type {
   DeployProcessor,
   ProcessOutcome,
 } from "../types/processor.types.js";
-import type { RolloutVerdict } from "../types/rollout.types.js";
+import type { RolloutVerdict, RolloutStall } from "../types/rollout.types.js";
 import { sleep as defaultSleep } from "../utils/sleep.js";
 import { resolveEnv } from "./env-resolver.service.js";
 import { classifyError } from "./error-classifier.service.js";
@@ -47,7 +47,10 @@ export function createDeploymentProcessor(deps: DeploymentProcessorDeps): Deploy
       return "failed";
     }
 
-    const options = deps.ingressClassName ? { ingressClassName: deps.ingressClassName } : {};
+    const options = {
+      ...(deps.ingressClassName ? { ingressClassName: deps.ingressClassName } : {}),
+      ...(deps.projectQuota ? { quota: deps.projectQuota } : {}),
+    };
     const env = resolveEnv(ctx.applicationId, ctx.envVars, deps.envKeyring ?? null);
     const resources = buildAppResources(toWorkloadSpec(ctx, env), options);
     await deps.deployments.markApplying(job);
@@ -78,6 +81,7 @@ export function createDeploymentProcessor(deps: DeploymentProcessorDeps): Deploy
   ): Promise<RolloutVerdict> {
     const deadline = now() + deps.rolloutTimeoutMs;
     let lastHint: string | undefined;
+    let lastStall: RolloutStall | undefined;
 
     for (;;) {
       if (signal.aborted) throw new ShutdownError();
@@ -85,12 +89,13 @@ export function createDeploymentProcessor(deps: DeploymentProcessorDeps): Deploy
       const verdict = evaluateRollout(observation, ctx.deploymentId);
       if (verdict.state !== "progressing") return verdict;
 
+      lastStall = verdict.stall;
       if (verdict.hint !== lastHint) {
         lastHint = verdict.hint;
         if (lastHint) log.info({ hint: lastHint }, "rollout progressing");
       }
       if (now() >= deadline) {
-        return { state: "failed", failure: rolloutTimeoutFailure(lastHint !== undefined) };
+        return { state: "failed", failure: rolloutTimeoutFailure(lastStall) };
       }
 
       await deps.jobs.renewLease(job, deps.leaseMs);

@@ -10,6 +10,7 @@ import type {
   DeploymentObservation,
   PodObservation,
   RolloutObservation,
+  RolloutStall,
   RolloutVerdict,
 } from "../types/rollout.types.js";
 
@@ -23,27 +24,47 @@ export function evaluateRollout(obs: RolloutObservation, deploymentId: string): 
   const podFailure = detectPodFailure(pods);
   if (podFailure) return { state: "failed", failure: podFailure };
 
-  const crashing = pods.some((pod) => pod.waitingReasons.some((r) => CRASH_REASONS.has(r)));
   const deployment = obs.deployment;
   if (!deployment) return { state: "progressing" };
 
+  const stall = stallOf(pods, deployment);
   if (deadlineExceeded(deployment)) {
-    return { state: "failed", failure: rolloutTimeoutFailure(crashing) };
+    return { state: "failed", failure: rolloutTimeoutFailure(stall) };
   }
   if (isRolledOut(deployment)) return { state: "ready" };
 
-  return crashing
-    ? { state: "progressing", hint: "container is crashing" }
+  // A quota refusal can clear by itself (another app's rollout finishing), so it only fails
+  // the deploy once the rollout times out.
+  return stall
+    ? { state: "progressing", hint: STALL_HINTS[stall], stall }
     : { state: "progressing" };
 }
 
+const STALL_HINTS: Record<RolloutStall, string> = {
+  crashing: "container is crashing",
+  quota: "project quota is used up",
+};
+
 /** Failure for a rollout that ran out of time (Kubernetes' deadline or the worker's own). */
-export function rolloutTimeoutFailure(crashing: boolean): DeploymentFailure {
+export function rolloutTimeoutFailure(stall?: RolloutStall): DeploymentFailure {
+  if (stall === "quota") {
+    return {
+      code: "QUOTA_EXCEEDED",
+      safeMessage: FAILURE_MESSAGES.quotaExceeded,
+      retryable: false,
+    };
+  }
   return {
     code: "ROLLOUT_TIMEOUT",
-    safeMessage: crashing ? FAILURE_MESSAGES.crashing : FAILURE_MESSAGES.neverReady,
+    safeMessage: stall === "crashing" ? FAILURE_MESSAGES.crashing : FAILURE_MESSAGES.neverReady,
     retryable: false,
   };
+}
+
+function stallOf(pods: PodObservation[], d: DeploymentObservation): RolloutStall | undefined {
+  if (d.quotaExceeded) return "quota";
+  if (pods.some((pod) => pod.waitingReasons.some((r) => CRASH_REASONS.has(r)))) return "crashing";
+  return undefined;
 }
 
 function detectPodFailure(pods: PodObservation[]): DeploymentFailure | undefined {

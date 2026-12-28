@@ -11,6 +11,7 @@ import { devOriginPolicy } from "../../src/utils/origin-policy.js";
 import { createRateLimiter } from "../../src/utils/rate-limiter.js";
 import type { ClusterReader } from "../../src/types/cluster.types.js";
 import type { GithubIntegration } from "../../src/types/github.types.js";
+import type { PlatformLimits } from "../../src/types/limits.types.js";
 import type { CurrentUser } from "../../src/types/user.types.js";
 
 const TEST_USER_HEADER = "x-test-user-id";
@@ -25,6 +26,7 @@ export function useIntegrationApp(
     github?: GithubIntegration;
     githubUsers?: Pick<GithubOAuthClient, "findUserByLogin">;
     envKeyring?: Keyring | null;
+    limits?: PlatformLimits;
   } = {},
 ) {
   const prisma: PrismaClient = createPrismaClient({ connectionString: testDatabaseUrl() });
@@ -37,6 +39,7 @@ export function useIntegrationApp(
           appPublicPort: 8080,
           registryUrl: "https://ghcr.io",
           envKeyring: options.envKeyring ?? null,
+          ...(options.limits ? { limits: options.limits } : {}),
         },
         options.cluster,
         options.github ?? null,

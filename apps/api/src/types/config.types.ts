@@ -1,4 +1,5 @@
 import type { Keyring } from "@minipaas/secrets";
+import type { PlatformLimits } from "./limits.types.js";
 
 export interface ApiConfig {
   host: string;
@@ -19,6 +20,8 @@ export interface ApiConfig {
   registryUrl: string;
   /** Encrypts secret variables (ENV_ENCRYPTION_KEYS). Null: the env endpoints answer 503. */
   envKeyring: Keyring | null;
+  /** Projects per user, apps per project, and the project quota (ADR 0004). */
+  limits: PlatformLimits;
 }
 
 export interface GithubAppConfig {

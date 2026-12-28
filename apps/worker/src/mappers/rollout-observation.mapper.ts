@@ -1,5 +1,6 @@
 import type { V1Deployment, V1Pod } from "@kubernetes/client-node";
 import { ANNOTATION_DEPLOYMENT_ID } from "@minipaas/kubernetes";
+import { QUOTA_EXCEEDED_MESSAGE, REPLICA_FAILED_CREATE } from "../constants/pod-reasons.js";
 import type { DeploymentObservation, PodObservation } from "../types/rollout.types.js";
 
 /** Keeps only the status fields rollout evaluation needs. */
@@ -18,6 +19,14 @@ export function toDeploymentObservation(deployment: V1Deployment): DeploymentObs
       status: s,
       ...(reason ? { reason } : {}),
     })),
+    // The message is raw cluster output: only this fact is kept, never the text.
+    quotaExceeded: (status.conditions ?? []).some(
+      (c) =>
+        c.type === "ReplicaFailure" &&
+        c.status === "True" &&
+        c.reason === REPLICA_FAILED_CREATE &&
+        (c.message ?? "").includes(QUOTA_EXCEEDED_MESSAGE),
+    ),
   };
 }
 

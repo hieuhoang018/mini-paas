@@ -30,6 +30,31 @@ export interface MeDto extends UserDto {
   githubLogin: string | null;
   /** Dev mode has no sign-out. */
   authMode: AuthMode;
+  limits: UserLimitsDto;
+}
+
+/** What each user may create; the same for everyone, admins included. */
+export interface UserLimitsDto {
+  /** Projects one user may own; projects being deleted don't count. */
+  projectsPerUser: number;
+  /** Apps one project may hold; apps being deleted don't count. */
+  appsPerProject: number;
+}
+
+export interface QuotaUsageDto {
+  used: number;
+  limit: number;
+}
+
+/**
+ * `GET /projects/:id/quota`. CPU in millicores and memory in MiB, reserved by apps that may
+ * have pods (deployed at least once); a deploy briefly needs room for its new pod as well.
+ */
+export interface ProjectQuotaDto {
+  apps: QuotaUsageDto;
+  cpuMillicores: QuotaUsageDto;
+  memoryMiB: QuotaUsageDto;
+  pods: QuotaUsageDto;
 }
 
 /** A user as admins see them (`GET /users`). */
@@ -190,6 +215,7 @@ export interface DeploymentBuildDto {
  * - INVALID_IMAGE: the app's image path isn't valid on the configured registry.
  * - REGISTRY_UNAVAILABLE: the registry couldn't be reached on any attempt.
  * - SUPERSEDED: a newer build was already deployed.
+ * - PROJECT_QUOTA_EXCEEDED: deploying it would go over the project's CPU, memory, or pod quota.
  * - INTERNAL_ERROR: anything else.
  */
 export type BuildDeployErrorCode =
@@ -198,6 +224,7 @@ export type BuildDeployErrorCode =
   | "INVALID_IMAGE"
   | "REGISTRY_UNAVAILABLE"
   | "SUPERSEDED"
+  | "PROJECT_QUOTA_EXCEEDED"
   | "INTERNAL_ERROR";
 
 /** One GitHub Actions run of an app's build workflow. */
